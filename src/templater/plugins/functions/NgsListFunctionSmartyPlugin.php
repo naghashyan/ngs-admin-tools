@@ -37,9 +37,7 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      */
     public function index($params, $template): ?string
     {
-        if(isset($params['primary_key']) && $params['primary_key']) {
-            $this->primaryKey = $params['primary_key'];
-        }
+        $this->primaryKey = !empty($params['primary_key']) ? $params['primary_key'] : 'id';
         if(!isset($params['is_colored'])) {
             $params['is_colored'] = false;
         }
@@ -61,7 +59,7 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     protected function getFunctionTemplate(array $params): string
     {
         $class = isset($params['class_form_item']) ? " " .$params['class_form_item'] : "";
-        $id = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $id = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
         $header = $this->createTableHeader($params['sort_params'], $params['columns'], $params['has_checkbox'], $params['actions']);
 
         $paramsForTableContent = [
@@ -76,7 +74,7 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
 
         $content = $this->createTableContent($paramsForTableContent);
 
-        return '<div '.$id. ' class="f_table table bordered_t action_t' .$class .'">' . $header . $content . '</div>';
+        return '<div '.$id. ' class="f_table table bordered_t action_t' . $this->escapeMarkupValue($class) . '">' . $header . $content . '</div>';
     }
 
 
@@ -152,13 +150,13 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
             $sortClass = 'f_sorting sorted';
             if ($sortType) {
                 $sortClass .= ' ' . $sortType;
-                $order = 'data-im-order="' . $sortType . '"';
+                $order = 'data-im-order="' . $this->escapeMarkupValue($sortType) . '"';
             }
         }
         $columnData['display_name'] = $columnData['display_name'] ?? ucwords(str_replace('_', ' ', $columnData['name']));
 
-        return '<li data-header-column-index="' . $index . '" id="' . $columnData['name'] . '" class="' . $sortClass . '" data-im-sorting="' . $sortName . '" ' . $order . '>
-                  <span class="elipsis-box">' . $columnData['display_name'] . '</span><span class="f_column-resize-line column-resize-line">|</span></li>';
+        return '<li data-header-column-index="' . $index . '" id="' . $this->escapeMarkupValue($columnData['name']) . '" class="' . $this->escapeMarkupValue($sortClass) . '" data-im-sorting="' . $this->escapeMarkupValue($sortName) . '" ' . $order . '>
+                  <span class="elipsis-box">' . $this->escapeMarkupValue($columnData['display_name']) . '</span><span class="f_column-resize-line column-resize-line">|</span></li>';
     }
 
 
@@ -211,12 +209,12 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                 if(!$attributeValue) {
                     $attributeValue = "null";
                 }
-                $additionalAttributes .= " " . $key . "='" . $attributeValue . "' ";
+                $additionalAttributes .= $this->renderMarkupAttribute($key, $attributeValue);
             }
         }
 
 
-        $result = '<ul class="table-row f_table_row' .$colorClass. '"' . $additionalAttributes . ' data-im-id="' . $primaryKeyValue . '" data-im-index="' . $index . '">';
+        $result = '<ul class="table-row f_table_row' . $this->escapeMarkupValue($colorClass) .  '"' . $additionalAttributes . ' data-im-id="' . $this->escapeMarkupValue($primaryKeyValue) . '" data-im-index="' . $index . '">';
         if ($paramsForTableContentRow['has_checkbox']) {
             $result .= $this->getCheckboxContent();
         }
@@ -230,7 +228,7 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
             $customAttributesToColumn = '';
             if(isset($column['custom_attributes_to_column']) && !empty($column['custom_attributes_to_column'])) {
                 foreach ($column['custom_attributes_to_column'] as $attributeName => $attributeValue) {
-                    $customAttributesToColumn .= $attributeName . '="' . $attributeValue . '" ';
+                    $customAttributesToColumn .= $this->renderMarkupAttribute($attributeName, $attributeValue);
                 }
             }
 
@@ -240,7 +238,7 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                     $fieldGetterValue = '';
                 }
                 $result .= '<li ' . $customAttributesToColumn . $indexOfColumnAsAttribute . ' class="f_' . $fieldCamelCaseName . '">'
-                    . str_replace('@ns_value', $fieldGetterValue, $column['content']) .
+                    . str_replace('@ns_value', $this->escapeMarkupValue($fieldGetterValue), $column['content']) .
                     '</li>';
                 continue;
             }
@@ -259,7 +257,7 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                             </li>';
             }
             else if(isset($column['is_image']) && $column['is_image']) {
-                $result .=  '<li class="image"><img src="'. $dto->$fieldGetter() . '"></li>';
+                $result .=  '<li class="image"><img src="'. $this->escapeMarkupValue($dto->$fieldGetter()) . '"></li>';
             }
             else if(isset($column['is_view_checkbox']) && $column['is_view_checkbox']) {
                 $checked = strip_tags($dto->$fieldGetter()) ? ' checked ' : ' ';
@@ -286,7 +284,9 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                         $innerText = strip_tags($innerText);
                     }
                 }
-                //dont break the next line to many lines; it should be no spaces between tags;
+                if ($withoutTags) {
+                    $innerText = $this->escapeMarkupValue($innerText);
+                }
 
                 $result .= '<li ' . $customAttributesToColumn . $indexOfColumnAsAttribute . ' class="f_' . $fieldCamelCaseName . '"><span class="elipsis-box">' . $innerText . '</span></li>';
             }
@@ -300,10 +300,10 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                 if (is_array($action)) {
                     $actionName = $action['name'];
                     $actionIcon = $action['icon'];
-                    $icon = '<i class="' . $actionIcon . '"></i>';
+                    $icon = '<i class="' . $this->escapeMarkupValue($actionIcon) . '"></i>';
                 } else {
                     $actionName = $action;
-                    $icon = '<i class="icon-' . $action . '"></i>';
+                    $icon = '<i class="icon-' . $this->escapeMarkupValue($action) . '"></i>';
                     if ($action === 'delete') {
                         $dangerClass = 'dark';
                         $icon = '<i class="icon-delete-trash"></i>';
@@ -311,8 +311,8 @@ class NgsListFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                 }
 
                 if(!$isItemSystemSet) {
-                    $actionsField .= '<button type="button" title="' . $actionName .'" class="button btn-link outline with-small-icon ' . $actionName . '-btn f_' . $actionName . '_btn ' . $dangerClass . '"
-                                    data-im-id="' . $primaryKeyValue . '">' . $icon . '
+                    $actionsField .= '<button type="button" title="' . $this->escapeMarkupValue($actionName) .'" class="button btn-link outline with-small-icon ' . $this->escapeMarkupValue($actionName) . '-btn f_' . $this->escapeMarkupValue($actionName) . '_btn ' . $dangerClass . '"
+                                    data-im-id="' . $this->escapeMarkupValue($primaryKeyValue) . '">' . $icon . '
                             </button>';
                 }
 

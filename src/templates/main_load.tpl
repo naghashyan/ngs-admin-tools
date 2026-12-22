@@ -14,7 +14,7 @@
                         {/block}
 
                         {block name="cms-main-header-breadcrumb"}
-                            <a href="javascript:void(0);" class="t2 title-box">{$ns.sectionName}</a>
+                            <a href="javascript:void(0);" class="t2 title-box">{$ns.sectionName|escape}</a>
                         {/block}
                     </div>
                     <div class="center-box">
@@ -34,17 +34,17 @@
                             <div id="profile-box-menu" class="profile-box from-right">
                                 <a href="javascript:void(0);" class="account-item dropdown-toogle">
                             <span class="circle">
-                                <img src="{$ns.profileImage}" alt="">
+                                <img src="{$ns.profileImage|escape}" alt="">
                             </span>
                                     <span class="name-box medium1">
-                                {$ns.firstName} {$ns.lastName}
+                                {$ns.firstName|escape} {$ns.lastName|escape}
                                 <i class="icon-svg3"></i>
                             </span>
                                 </a>
 
                                 <div class="dropdown-box f_profile-box-inner">
                                     <div class="dropdown-title-box medium1">
-                                        {$ns.firstName} {$ns.lastName}
+                                        {$ns.firstName|escape} {$ns.lastName|escape}
                                     </div>
 
                                     {block name="contex-box-container"}
@@ -280,7 +280,7 @@
         <i class="icon-svg31">
         <span class="tooltip">Can be used in formula {/literal}
         {foreach from=$ns.customizableExportColumns item=column}
-            <b>{$column}</b>
+            <b>{$column|escape}</b>
             <br/>
         {/foreach}
     {literal}

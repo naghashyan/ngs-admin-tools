@@ -1,4 +1,5 @@
 import sortable from "../lib/html5sortable.min.js";
+import StringUtility from "./StringUtility.js";
 
 export default class ExportTemplatesManager {
 
@@ -403,12 +404,12 @@ export default class ExportTemplatesManager {
     }
 
     createFieldRow(createdTemplateId, object) {
-        let exportTemplate = document.getElementById(createdTemplateId).innerHTML;
-        let contactRow = this._renderTemplate(exportTemplate, object);
-
-        contactRow.querySelector('.f_template').setAttribute('data-im-template-info', object.data);
-        contactRow.querySelector('.f_template').setAttribute('data-im-template-name', object.name);
-        contactRow.querySelector('.f_template').setAttribute('data-im-template-id', object.id);
+        const exportTemplate = document.getElementById(createdTemplateId).innerHTML;
+        const contactRow = this._renderTemplate(exportTemplate, object);
+        const template = contactRow.querySelector('.f_template');
+        template.setAttribute('data-im-template-info', object.data);
+        template.setAttribute('data-im-template-name', object.name);
+        template.setAttribute('data-im-template-id', object.id);
 
         return contactRow;
     }
@@ -500,7 +501,10 @@ export default class ExportTemplatesManager {
         this._hideError(element);
         element.addClass('invalid');
         element.removeClass('ngs');
-        element.parentNode.insertAdjacentHTML('beforeend', "<div class='ngs_validate'>" + message + "</div>");
+        const error = document.createElement('div');
+        error.className = 'ngs_validate';
+        error.textContent = message;
+        element.parentNode.appendChild(error);
 
         setTimeout(() => {
             this._hideError(element)
@@ -529,7 +533,7 @@ export default class ExportTemplatesManager {
         let messageContainer = document.getElementById('exportExcelContainer').querySelector(element);
         messageContainer.classList.remove('error', 'success');
 
-        messageContainer.innerHTML = message;
+        messageContainer.textContent = message;
         if (error) {
             messageContainer.classList.add('error');
         } else {
@@ -558,7 +562,7 @@ export default class ExportTemplatesManager {
      * @private
      */
     _renderTemplate(template, data, toObject = true) {
-        let htmlStr = template.replace(/\$\{\s*([^\s\}]+)\s*\}/g, (_, capturedIdentifier) => data[capturedIdentifier]);
+        const htmlStr = StringUtility.interpolateTextTemplate(template, data);
         if (toObject) {
             return NGS.toNode(htmlStr);
         }

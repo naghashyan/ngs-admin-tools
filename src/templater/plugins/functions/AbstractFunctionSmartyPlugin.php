@@ -70,7 +70,7 @@ abstract class AbstractFunctionSmartyPlugin extends AbstractSmartyPlugin
             return '<span class="icon-tooltip f_help-text">
                         <i class="icon-svg31"></i>
                         <span class="tooltip">'
-                . $innerValue .
+                . $this->escapeMarkupValue($innerValue) .
                 '</span>
                 </span>';
         }
@@ -127,10 +127,10 @@ abstract class AbstractFunctionSmartyPlugin extends AbstractSmartyPlugin
         }
         $ruleDisplayName = StringUtil::underlinesToCamelCase($rule, true, true);
 
-        return '<span class="icon-tooltip rule-btn f_rule-btn" data-rule-name="' . $rule . '">
+        return '<span class="icon-tooltip rule-btn f_rule-btn" data-rule-name="' . $this->escapeMarkupValue($rule) . '">
                         <i class="icon-svg30"></i>
                         <span class="tooltip">'
-            . $ruleDisplayName .
+            . $this->escapeMarkupValue($ruleDisplayName) .
             '</span>
         </span>';
     }
@@ -142,7 +142,7 @@ abstract class AbstractFunctionSmartyPlugin extends AbstractSmartyPlugin
      */
     protected function isFieldTranslatable($fieldName): bool{
         $dto = $this->getDtoFromVariables();
-        $translatableFields = $dto->getTranslatableFields();
+        $translatableFields = $dto?->getTranslatableFields();
         if(!$translatableFields){
             return false;
         }

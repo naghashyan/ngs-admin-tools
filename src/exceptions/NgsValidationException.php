@@ -19,7 +19,7 @@ class NgsValidationException extends \Exception
 {
     private array $params;
 
-    public function __construct($message = "", $code = 0, Throwable $previous = null, array $params = [])
+    public function __construct($message = "", $code = 0, ?Throwable $previous = null, array $params = [])
     {
         $this->params = $params;
         parent::__construct($message, $code, $previous);

@@ -104,7 +104,7 @@ class ShowLoad extends AbstractCmsLoad
      * @param NgsCmsParamsBin|null $paramsBin
      * @return NgsRuleDto|null
      */
-    private function getFilterRule(string $tableName, NgsCmsParamsBin $paramsBin = null) {
+    private function getFilterRule(string $tableName, ?NgsCmsParamsBin $paramsBin = null) {
         $ngsRuleManager = NgsRuleManager::getInstance();
         $rule = new NgsRuleDto();
         $rule->setPriority(1);

@@ -14,8 +14,8 @@
 
 namespace ngs\AdminTools\managers;
 
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Token;
+use Lcobucci\JWT\UnencryptedToken;
+use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use ngs\AdminTools\security\UserGroups;
 use ngs\AdminTools\security\users\AdminUser;
 use ngs\AdminTools\security\users\GuestUser;
@@ -52,13 +52,13 @@ class SessionManager extends AbstractSessionManager {
             [
                 'expires' => $sessionTimeout,
                 'path' => '/',
-                'secure' => false,
+                'secure' => true,
                 'samesite' => 'Strict',
                 'domain' => '.' . NGS()->getHttpUtils()->getMainDomain(),
-                'httponly' => false
+                'httponly' => true
             ]);
 
-        $this->token = $token;
+        $this->replaceToken($token);
     }
 
     /**
@@ -71,11 +71,21 @@ class SessionManager extends AbstractSessionManager {
         setcookie(self::IM_TOKEN_COOKIE_KEY, '', [
             'expires' => $sessionTimeout,
             'path' => '/',
-            'secure' => false,
+            'secure' => true,
             'samesite' => 'Strict',
             'domain' => '.' . NGS()->getHttpUtils()->getMainDomain(),
-            'httponly' => false
+            'httponly' => true
         ]);
+        unset($_COOKIE[self::IM_TOKEN_COOKIE_KEY]);
+        $this->replaceToken(null);
+    }
+
+    private function replaceToken(?string $token): void
+    {
+        $this->token = $token;
+        $this->decodedToken = null;
+        $this->sessionUser = null;
+        $this->user = null;
     }
 
     /**
@@ -94,7 +104,7 @@ class SessionManager extends AbstractSessionManager {
 
 
         $sessionUser = $this->getSessionUser();
-        if ($sessionUser == null){
+        if ($sessionUser === null || $sessionUser->getIsExpired()){
             $user = new GuestUser();
             $user->setLevel(UserGroups::$GUEST);
             $this->user = $user;
@@ -131,7 +141,7 @@ class SessionManager extends AbstractSessionManager {
         $sessionUser->setApiKeyId($decodedToken->claims()->get('apiKeyId'));
         $now = new \DateTimeImmutable();
         $sessionUser->setIsExpired($decodedToken->isExpired($now));
-        return $sessionUser;
+        return $this->sessionUser = $sessionUser;
 
     }
 
@@ -165,14 +175,15 @@ class SessionManager extends AbstractSessionManager {
      */
     public function registerDevice($apiKey, $uuid, $model, $tritonUUID = null) {
         if ($sessionUser = $this->getSessionUser()){
-            $user = $this->getUser();
             $refreshedToken = ['token' => $this->token];
             if ($sessionUser->getIsExpired()){
                 $refreshedToken = $this->refreshToken();
             }
-            $status = $user->updateActivity($refreshedToken, $tritonUUID);
+            $status = UserManager::getInstance()->updateActivity(
+                $sessionUser->getSessionUserId(), $refreshedToken, $tritonUUID
+            );
             if ($status){
-                $this->token = $refreshedToken['token'];
+                $this->replaceToken($refreshedToken['token']);
                 if ($sessionUser->getUserId() > 0){
                     $this->setUser($this->token);
                 }
@@ -189,9 +200,7 @@ class SessionManager extends AbstractSessionManager {
             $expireTime = 8640;
         }
         $token = $user->register($apiKey, $uuid, $model, $expireTime, $tritonUUID);
-        //TODO remove this part
-        $this->getUser(true);
-        $this->token = $token;
+        $this->replaceToken($token);
         return $token;
     }
 
@@ -228,18 +237,13 @@ class SessionManager extends AbstractSessionManager {
         $user = $this->getUserGroupById($userDto->getUserType());
         $sessionUser = $this->getSessionUser();
 
-        if ($sessionUser && !$sessionUser->getIsExpired()){
+        if ($sessionUser && !$sessionUser->getIsExpired() && $sessionUser->getUserId() === $userDto->getId()){
             $this->setUser($sessionUser->getToken());
-            if (!$sessionUser->getUserId()){
-                return $sessionUser->getToken();
-            }
-            if ($sessionUser->getUserId() === $userDto->getId()){
-                return $sessionUser->getToken();
-            }
+            return $sessionUser->getToken();
         }
 
 
-        $this->token = $user->registerDevice($userDto->getApiKey(), $userDto->getUuid(), $userDto->getModel(), 17280);
+        $this->replaceToken($user->registerDevice($userDto->getApiKey(), $userDto->getUuid(), $userDto->getModel(), 17280));
 
 
         $sessionUser = $this->getSessionUser();
@@ -254,9 +258,10 @@ class SessionManager extends AbstractSessionManager {
     }
 
     public function logout() {
-        $sessionUserId = $this->getUser()->getSessionUserId();
-        UserManager::getInstance()->logout($sessionUserId, $this->getUser()->getLevel());
-        $sessionTimeout = strtotime(date('Y-m-d', time()));
+        $session = $this->getSessionUser();
+        if ($session !== null) {
+            UserManager::getInstance()->logout($session->getSessionUserId(), $session->getUserLevel());
+        }
         $this->deleteUser();
         return true;
     }
@@ -390,25 +395,29 @@ class SessionManager extends AbstractSessionManager {
     /**
      * @param bool $forceDecode
      *
-     * @return \Lcobucci\JWT\Token|null
+     * @return UnencryptedToken
      *
      * @throws InvalidUserException
      */
-    private function getDecodedToken($forceDecode = false) : Token
+    private function getDecodedToken(): UnencryptedToken
     {
-        if ($this->decodedToken && !$forceDecode){
+        if ($this->decodedToken){
             return $this->decodedToken;
         }
-        try{
-            if ($this->getUserToken() === null) {
-                throw new InvalidUserException('invalid token');
-            }
-            $config = Configuration::forUnsecuredSigner();
-            $this->decodedToken = $config->parser()->parse($this->getUserToken());
-            return $this->decodedToken;
-        } catch (\Exception $e){
+        $value = $this->getUserToken();
+        $config = UserManager::getTokenConfiguration();
+        try {
+            $token = is_string($value) ? $config->parser()->parse($value) : null;
+        } catch (\InvalidArgumentException | \RuntimeException) {
             throw new InvalidUserException('invalid token');
         }
+        if (!$token instanceof UnencryptedToken
+            || !$config->validator()->validate($token, new SignedWith($config->signer(), $config->verificationKey()))
+            || !UserManager::getInstance()->validateSessionUser($token->claims()->get('sid'), $value)
+        ) {
+            throw new InvalidUserException('invalid token');
+        }
+        return $this->decodedToken = $token;
     }
 
 

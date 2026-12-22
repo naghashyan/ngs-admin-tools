@@ -14,18 +14,19 @@
 namespace ngs\AdminTools\managers;
 
 use ngs\AbstractManager;
+use ngs\AdminTools\dal\binparams\NgsCmsParamsBin;
 use ngs\AdminTools\dal\dto\AbstractCmsDto;
 use ngs\AdminTools\dal\dto\NgsRuleDto;
 use ngs\AdminTools\dal\mappers\NgsRuleMapper;
 use ngs\AdminTools\util\ArrayUtil;
 use ngs\AdminTools\util\MathUtil;
+use ngs\AdminTools\util\Sql;
 use ngs\AdminTools\util\StringUtil;
 
 
 class NgsRuleManager extends AbstractManager
 {
 
-    private static $epsilion = 0.001;
     /** @var array $ruleClasses */
     private $ruleClasses = [];
     /** @var array $itemsByRules */
@@ -175,17 +176,20 @@ class NgsRuleManager extends AbstractManager
             return $this->ruleClasses[$ruleName];
         }
 
-        $ruleJsonsDir = NGS()->getDataDir('admin') . '/rules';
-        if (!is_dir($ruleJsonsDir)) {
+        $ruleJsonsDir = realpath(NGS()->getDataDir('admin') . '/rules');
+        if ($ruleJsonsDir === false || !is_dir($ruleJsonsDir)) {
             throw new \Exception('rules folder not defined');
         }
 
-        $ruleJsonPath = $ruleJsonsDir . '/' . $ruleName . '.json';
-        if (!is_file($ruleJsonPath)) {
-            throw new \Exception($ruleName . '.json not found in folder ' . $ruleJsonsDir);
+        if ($ruleName === '' || str_contains($ruleName, '/') || str_contains($ruleName, '\\') || str_contains($ruleName, "\0")) {
+            throw new \InvalidArgumentException('Invalid rule name');
+        }
+        $ruleJsonPath = realpath($ruleJsonsDir . '/' . $ruleName . '.json');
+        if ($ruleJsonPath === false || dirname($ruleJsonPath) !== $ruleJsonsDir || !is_file($ruleJsonPath)) {
+            throw new \RuntimeException('Rule definition not found');
         }
 
-        $ruleClassInfo = json_decode(file_get_contents($ruleJsonPath), true);
+        $ruleClassInfo = json_decode(file_get_contents($ruleJsonPath), true, 512, JSON_THROW_ON_ERROR);
 
         $this->ruleClasses[$ruleName] = $ruleClassInfo;
 
@@ -250,27 +254,33 @@ class NgsRuleManager extends AbstractManager
      */
     public function getWhereCondition(NgsRuleDto $rule, string $itemClass, string $temField, string $condition, $value)
     {
-        $ruleClassInfo = $this->getRuleClassInfo($rule);
-
-
-        if ($ruleClassInfo['dtoClass'] === $itemClass) {
-            $mainTableAlias = $this->getMainTableAlias($ruleClassInfo);
-            return '(' . $mainTableAlias . '.' . $temField . ' ' . $condition . ' ' . $value . ')';
-        } else {
-            $relations = isset($ruleClassInfo['relations']) ? $ruleClassInfo['relations'] : [];
-            foreach ($relations as $relation) {
-                if ($relation['dtoClass'] === $itemClass) {
-                    /** @var AbstractCmsDto $relativeDto */
-                    $relativeDto = new $relation['dtoClass'];
-                    $relativeTable = $relativeDto->getTableName();
-
-                    $relativeTableAlias = isset($relation['alias']) ? $relation['alias'] : $relativeTable;
-                    return '(' . $relativeTableAlias . '.' . $temField . ' ' . $condition . ' ' . $value . ')';
-                }
-            }
+        $field = $this->getRuleItemField($this->getRuleClassInfo($rule), $itemClass, $temField);
+        if ($field === null) {
+            return '';
+        }
+        if (!in_array($condition, ['=', '!=', '<>', '>', '>=', '<', '<='], true)
+            || !is_numeric($value) || !is_finite((float) $value)) {
+            throw new \InvalidArgumentException('Expected a numeric rule item comparison');
         }
 
-        return "";
+        // Keep this legacy string API for numeric comparisons. Query execution uses bindings.
+        return '(' . $field . ' ' . $condition . ' ' . trim((string) $value) . ')';
+    }
+
+    private function getRuleItemField(array $ruleClassInfo, string $itemClass, string $field): ?string
+    {
+        $column = Sql::identifier($field, false);
+        if ($ruleClassInfo['dtoClass'] === $itemClass) {
+            return Sql::identifier($this->getMainTableAlias($ruleClassInfo), false) . '.' . $column;
+        }
+        foreach ($ruleClassInfo['relations'] ?? [] as $relation) {
+            if ($relation['dtoClass'] === $itemClass) {
+                $dto = new $relation['dtoClass'];
+                $alias = $relation['alias'] ?? $dto->getTableName();
+                return Sql::identifier($alias, false) . '.' . $column;
+            }
+        }
+        return null;
     }
 
 
@@ -337,9 +347,14 @@ class NgsRuleManager extends AbstractManager
     {
         $ruleMapper = NgsRuleMapper::getInstance();
 
-        $ngsRuleManager = NgsRuleManager::getInstance();
-        $rule->addWhereCondition($ngsRuleManager->getWhereCondition($rule, get_class($item), 'id', '=', $item->getId()));
-        $ruleConditionResult = $ngsRuleManager->getSqlConditionFromRule($rule);
+        $ruleClassInfo = $this->getRuleClassInfo($rule);
+        $field = $this->getRuleItemField($ruleClassInfo, get_class($item), 'id');
+        if ($field === null || $item->getId() === null) {
+            return [];
+        }
+        $ruleConditionResult = $this->getSqlRequestFromRules(
+            $ruleClassInfo, [$rule], true, false, ['field' => $field, 'value' => $item->getId()]
+        );
         $sqlCondition = $ruleConditionResult['condition'];
         $sqlCondition .= " LIMIT 1";
         $result = $ruleMapper->getData($sqlCondition, $ruleConditionResult['params']);
@@ -446,7 +461,7 @@ class NgsRuleManager extends AbstractManager
      *
      * @throws \ngs\exceptions\DebugException|\Exception
      */
-    public function createRule(string $ruleName, string $name, array $conditions, array $actions, int $priority = null, int $itemId = null)
+    public function createRule(string $ruleName, string $name, array $conditions, array $actions, ?int $priority = null, ?int $itemId = null)
     {
         $ruleMapper = NgsRuleMapper::getInstance();
         if ($itemId) {
@@ -688,7 +703,7 @@ class NgsRuleManager extends AbstractManager
      *
      * @throws \Exception
      */
-    private function getSqlRequestFromRules(array $ruleClassInfo, $rules, bool $withTableNamesInColumn, bool $count = false): array
+    private function getSqlRequestFromRules(array $ruleClassInfo, $rules, bool $withTableNamesInColumn, bool $count = false, ?array $item = null): array
     {
         $result = "";
         $selectPart = $this->getSqlSelectPart($ruleClassInfo, $withTableNamesInColumn);
@@ -699,29 +714,29 @@ class NgsRuleManager extends AbstractManager
         $additionalConditions = [];
 
         $functionalFields = $this->getRuleFunctionalFields($ruleClassInfo);
-        $params = [];
+        $whereParams = [];
+        $havingParams = [];
+        $paramsBin = new NgsCmsParamsBin();
         foreach ($rules as $rule) {
-            $conditions = $rule->getConditions();
-            $conditions = json_decode($conditions, true);
+            $storedConditions = $rule->getConditions();
+            $conditions = $storedConditions ? json_decode($storedConditions, true, 512, JSON_THROW_ON_ERROR) : [];
             if ($conditions) {
-                $filter = isset($conditions['filter']) ? $conditions['filter'] : $conditions;
-                $dividedFilter = [];
-                $search = isset($conditions['search']) ? $conditions['search'] : null;
-
-                $whereCondition = $search ? $this->getSearchCondition($search, $params) : '';
-                if($whereCondition) {
-                    $ruleWhereConditions[] = "(" . $whereCondition . ")";
+                $filter = $conditions['filter'] ?? array_diff_key($conditions, ['search' => true]);
+                $search = $conditions['search'] ?? null;
+                $useHaving = $this->filterHasFunctionalField($filter, $functionalFields);
+                $paramsBin->setFilter([
+                    'search' => $search,
+                    'filter' => $useHaving ? [] : $filter,
+                ]);
+                $condition = $paramsBin->getWhereConditionFromFilter(null, null, $whereParams);
+                if ($condition !== '') {
+                    $ruleWhereConditions[] = '(' . $condition . ')';
                 }
-                if(!$this->filterHasFunctionalField($filter, $functionalFields)) {
-                    $whereCondition = $this->getHavingConditionFromRuleCondition($filter, 'and', $params);
-                    if($whereCondition) {
-                        $ruleWhereConditions[] = "(" . $whereCondition . ")";
-                    }
-                }
-                else {
-                    $havingCondition = $this->getHavingConditionFromRuleCondition($filter, 'and', $params);
-                    if($havingCondition) {
-                        $ruleHavingConditions[] = "(" . $havingCondition . ")";
+                if ($useHaving) {
+                    // Explicit filters use their own bindings, after all WHERE parameters.
+                    $condition = $paramsBin->getWhereConditionFromFilter($filter, 'and', $havingParams);
+                    if ($condition !== '') {
+                        $ruleHavingConditions[] = $condition;
                     }
                 }
             }
@@ -764,6 +779,11 @@ class NgsRuleManager extends AbstractManager
             $whereConditions .= ' AND (' . $ruleClassInfo['mandatoryWhereCondition'] . ') ';
         }
 
+        if ($item !== null) {
+            $whereConditions .= ' AND ' . Sql::identifier($item['field']) . ' = ?';
+            $whereParams[] = $item['value'];
+        }
+
         if($count) {
             $result = $this->filterFromSelectFieldsWichAreNotInWhereCondition($selectPart, $whereConditions, $havingConditions);
         }
@@ -780,7 +800,7 @@ class NgsRuleManager extends AbstractManager
             $result .= ') as `table_to_count`';
         }
 
-        return ['condition' => $result, 'params' => $params];
+        return ['condition' => $result, 'params' => array_merge($whereParams, $havingParams)];
     }
 
 
@@ -1125,350 +1145,20 @@ class NgsRuleManager extends AbstractManager
      *
      * @return bool
      */
-    private function filterHasFunctionalField(array $filter, array $functionalFields) :bool
+    private function filterHasFunctionalField(array $filter, array $functionalFields): bool
     {
-        if(!$functionalFields || !$filter) {
+        if (!$functionalFields) {
             return false;
         }
-
-        if (isset($filter['or'])) {
-            return $this->filterHasFunctionalField($filter['or'], $functionalFields);
-        } else if (isset($filter['and'])) {
-            return $this->filterHasFunctionalField($filter['and'], $functionalFields);
-        } else if ($filter) {
-            foreach ($filter as $filterItem) {
-                if (isset($filterItem['or']) || isset($filterItem['and'])) {
-                    $hasFunctional = $this->filterHasFunctionalField($filterItem, $functionalFields);
-                    if($hasFunctional) {
-                        return true;
-                    }
-                } else {
-                    if(in_array($filterItem['fieldName'], $functionalFields)) {
-                        return true;
-                    }
-                }
+        if (isset($filter['fieldName'])) {
+            return in_array($filter['fieldName'], $functionalFields, true);
+        }
+        foreach ($filter as $item) {
+            if (is_array($item) && $this->filterHasFunctionalField($item, $functionalFields)) {
+                return true;
             }
         }
-
         return false;
-    }
-
-
-    /**
-     * creates where condition using condition from the rule
-     *
-     * @param array $filter
-     * @param null $operator
-     * @param array $params
-     *
-     * @return string
-     */
-    private function getHavingConditionFromRuleCondition(?array $filter, ?string $operator, array &$params)
-    {
-        $result = '';
-
-        if(!$filter) {
-            return $result;
-        }
-
-        if (isset($filter['or'])) {
-            $filterCondition = $this->getHavingConditionFromRuleCondition($filter['or'], 'or', $params);
-            if ($filterCondition) {
-                $result = ' ( ' . $filterCondition . ' ) ';
-            }
-        } else if (isset($filter['and'])) {
-            $filterCondition = $this->getHavingConditionFromRuleCondition($filter['and'], 'and', $params);
-            if ($filterCondition) {
-                $result = ' ( ' . $filterCondition . ' ) ';
-            }
-        } else if ($filter) {
-            $delim = '';
-
-            foreach ($filter as $filterItem) {
-                if (isset($filterItem['or'])) {
-                    $filterCondition = $this->getHavingConditionFromRuleCondition($filterItem, 'or', $params);
-                    if ($filterCondition) {
-                        $result .= $delim . $filterCondition;
-                        $delim = ' ' . $operator . ' ';
-                    }
-                } else if (isset($filterItem['and'])) {
-                    $filterCondition = $this->getHavingConditionFromRuleCondition($filterItem, 'and', $params);
-                    if ($filterCondition) {
-                        $result .= $delim . $filterCondition;
-                        $delim = ' ' . $operator . ' ';
-                    }
-                } else {
-                    if ($result) {
-                        $result .= $operator . ' ';
-                    }
-
-                    $result .= $this->getFieldName($filterItem);
-
-                    if ($filterItem['conditionType'] == 'number') {
-                        $result .= $this->getConditionAndSearchValueForNumberField($result, $filterItem, $params);
-                    } else {
-
-                        $condition = $this->getConditionByType($filterItem);
-
-                        if ($filterItem['conditionType'] === 'select' && isset($filterItem['searchValue']) &&
-                            ($filterItem['searchValue'] === 'is_null' || $filterItem['searchValue'] === 'is_not_null')) {
-                            $result .= $condition;
-                        } else {
-                            $searchValue = $this->getSearchValueByType($filterItem, $params);
-                            $result .= $condition . $searchValue;
-                        }
-                    }
-                }
-            }
-        }
-
-        return $result;
-    }
-
-
-    /**
-     * creates search condition
-     *
-     * @param $search
-     * @param array $params
-     *
-     * @return string
-     */
-    private function getSearchCondition($search, array &$params)
-    {
-        $searchResult = '';
-        if ($search && $search['searchableFields'] && $search['searchKeys']) {
-            $searchResult .= '(';
-            $searchDelim = '';
-            foreach ($search['searchKeys'] as $searchKey) {
-                foreach ($search['searchableFields'] as $searchableField) {
-                    $fullMatch = false;
-                    if (is_array($searchableField)) {
-                        $fullMatch = isset($searchableField['fullMatch']) && $searchableField['fullMatch'];
-                        $searchableField = $searchableField['field'];
-                    }
-                    $searchResult .= $searchDelim;
-
-                    if ($fullMatch) {
-                        $params[] = $searchKey;
-                        $searchResult .= $searchableField . ' = ? ';
-                    } else {
-                        $params[] = "%$searchKey%";
-                        $searchResult .= $searchableField . ' LIKE ? ';
-                    }
-                    if (!$searchDelim) {
-                        $searchDelim = ' OR ';
-                    }
-                }
-            }
-            $searchResult .= ')';
-        }
-
-        return $searchResult;
-    }
-
-
-    /**
-     * get field name
-     *
-     * @param $filterItem
-     * @return mixed
-     */
-    private function getFieldName($filterItem)
-    {
-        if ($filterItem['conditionType'] == 'date' && $filterItem['conditionValue'] === 'equal') {
-            return "SUBSTRING(" . $filterItem['fieldName'] . ", 1, 10)"; //only date part
-        }
-        return $filterItem['fieldName'];
-    }
-
-
-    /**
-     * number comparisons are not always correct because of float numbers
-     * @param $result
-     * @param $filterItem
-     * @param array $params
-     *
-     * @return string
-     */
-    private function getConditionAndSearchValueForNumberField($result, $filterItem, array &$params)
-    {
-        switch ($filterItem['conditionValue']) {
-            case 'equal' :
-                $params[] = $filterItem['searchValue'] - self::$epsilion;
-                $params[] = $filterItem['searchValue'] + self::$epsilion;
-                return ' > ? AND ' . $result . ' < ? ';
-            case 'greater' :
-                $params[] = $filterItem['searchValue'];
-                return ' - ' . self::$epsilion . ' > ? ';
-            case 'less' :
-                $params[] = $filterItem['searchValue'];
-                return ' + ' . self::$epsilion . ' < ? ';
-            case 'greater_or_equal' :
-                $params[] = $filterItem['searchValue'];
-                $params[] = $filterItem['searchValue'] - self::$epsilion;
-                $params[] = $filterItem['searchValue'] + self::$epsilion;
-                return ' - ' . self::$epsilion . ' > ? OR (' . $result . ' > ? AND ' . $result . ' < ? ) ';
-            case 'less_or_equal' :
-                $params[] = $filterItem['searchValue'];
-                $params[] = $filterItem['searchValue'] - self::$epsilion;
-                $params[] = $filterItem['searchValue'] + self::$epsilion;
-                return ' + ' . self::$epsilion . ' < ? OR (' . $result . ' > ? AND ' . $result . ' < ? ) ';
-        }
-    }
-
-
-    /**
-     * returns condition type (=, !=, Like, NOT LIKE, >, < , ....) from rule condition item
-     *
-     * @param $filterItem
-     *
-     * @return string
-     */
-    private function getConditionByType($filterItem)
-    {
-        $condition = '';
-        if ($filterItem['conditionType'] === 'select' && isset($filterItem['conditionValue']) && $filterItem['conditionValue'] === 'not_equal') {
-            if ($filterItem['searchValue'] === 'is_null') {
-                $filterItem['searchValue'] === 'is_not_null';
-            } else if ($filterItem['searchValue'] === 'is_not_null') {
-                $filterItem['searchValue'] === 'is_null';
-            }
-        }
-        if ($filterItem['conditionType'] === 'select' && isset($filterItem['searchValue']) && $filterItem['searchValue'] === 'is_null') {
-            return ' IS NULL';
-        } else if ($filterItem['conditionType'] === 'select' && isset($filterItem['searchValue']) && $filterItem['searchValue'] === 'is_not_null') {
-            return ' IS NOT NULL';
-        }
-
-        if ($filterItem['conditionType'] == 'text') {
-            $condition = $this->getTextCondition($filterItem['conditionValue']);
-        } else if ($filterItem['conditionType'] == 'date') {
-            $condition = $this->getDateCondition($filterItem['conditionValue']);
-        } else if ($filterItem['conditionType'] === 'checkbox' || $filterItem['conditionType'] === 'select') {
-            $condition = $this->getSelectCondition(isset($filterItem['conditionValue']) ? $filterItem['conditionValue'] : null);
-        } else if ($filterItem['conditionType'] === 'in') {
-            $condition = ' IN';
-        } else if ($filterItem['conditionType'] === 'not_in') {
-            $condition = ' NOT IN';
-        }
-
-        return $condition;
-    }
-
-
-    /**
-     * returns condition if type is text
-     *
-     * @param string $conditionValue
-     *
-     * @return string
-     */
-    private function getTextCondition(string $conditionValue)
-    {
-        $condition = '';
-
-        if ($conditionValue === 'equal') {
-            $condition = ' =';
-        } else if ($conditionValue === 'not_equal') {
-            $condition = ' !=';
-        } else if ($conditionValue === 'like' || $conditionValue === 'begins_width' || $conditionValue === 'ends_width') {
-            $condition = ' LIKE';
-        } else if ($conditionValue === 'not_like') {
-            $condition = ' NOT LIKE';
-        }
-
-        return $condition;
-    }
-
-
-    /**
-     * returns condition if type is date
-     *
-     * @param string $conditionValue
-     * @return string
-     */
-    private function getDateCondition(string $conditionValue)
-    {
-        $condition = '';
-
-        if ($conditionValue === 'equal') {
-            $condition = ' =';
-        } else if ($conditionValue === 'not_equal') {
-            $condition = ' !=';
-        } else if ($conditionValue === 'greater') {
-            $condition = ' >';
-        } else if ($conditionValue === 'greater_or_equal') {
-            $condition = ' >=';
-        } else if ($conditionValue === 'less') {
-            $condition = ' <';
-        } else if ($conditionValue === 'less_or_equal') {
-            $condition = ' <=';
-        }
-
-        return $condition;
-    }
-
-
-    /**
-     * returns condition if type is select
-     *
-     * @param string $conditionValue
-     * @return string
-     */
-    private function getSelectCondition(?string $conditionValue)
-    {
-        $condition = '';
-
-        if (!$conditionValue || $conditionValue === 'equal') {
-            $condition = ' =';
-        } else {
-            $condition = ' !=';
-        }
-
-        return $condition;
-    }
-
-
-    /**
-     * returns condition value from rule condition item
-     *
-     * @param $filterItem
-     * @param array $params
-     *
-     * @return string
-     */
-    private function getSearchValueByType($filterItem, array &$params)
-    {
-        if ($filterItem['conditionType'] === 'checkbox') {
-            $params[] = $filterItem['searchValue'];
-            return ' ? ';
-        } else if ($filterItem['conditionType'] === 'in' || $filterItem['conditionType'] === 'not_in') {
-            $searchValueWithParams = [];
-            if (is_array($filterItem['searchValue'])) {
-                foreach ($filterItem['searchValue'] as $searchValueItem) {
-                    $params[] = $searchValueItem;
-                    $searchValueWithParams[] = '?';
-                }
-
-                return ' (' . implode(',', $searchValueWithParams) . ') ';
-            }
-            $params[] = $filterItem['searchValue'];
-            return " ? ";
-        }
-
-        $searchValue = $filterItem['searchValue'];
-
-        if (isset($filterItem['conditionValue']) && ($filterItem['conditionValue'] === 'like' || $filterItem['conditionValue'] === 'not_like')) {
-            $params[] = "%" . $filterItem['searchValue'] . "%";
-        } elseif (isset($filterItem['conditionValue']) && $filterItem['conditionValue'] === 'begins_width') {
-            $params[] = $filterItem['searchValue'] . "%";
-        } elseif (isset($filterItem['conditionValue']) && $filterItem['conditionValue'] === 'ends_width') {
-            $params[] = "%" . $filterItem['searchValue'];
-        } else {
-            $params[] = $filterItem['searchValue'];
-        }
-        return " ? ";
     }
 
 

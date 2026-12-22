@@ -10,7 +10,20 @@
 
 
 
+const htmlEntities = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+
 let StringUtility = {
+  /** Escape a plain value for HTML text or a quoted attribute. */
+  escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => htmlEntities[character]);
+  },
+
+  /** Fill text and quoted-attribute placeholders in a static HTML template. */
+  interpolateTextTemplate(template, data) {
+    return template.replace(/\$\{\s*([^\s}]+)\s*}/g,
+      (_, key) => StringUtility.escapeHtml(Object.hasOwn(data, key) ? data[key] : ''));
+  },
+
 
   /**
    * removes all dashes and underlines and depends to params transforms to uppercase all or only first word

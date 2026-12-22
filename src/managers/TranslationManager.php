@@ -26,7 +26,7 @@ class TranslationManager extends AbstractManager
      * @var TranslationManager instance of class
      */
     private static $instance = null;
-    private $translationDto = null;
+    private ?array $renderedTranslationCache = null;
 
 
     /**
@@ -79,6 +79,7 @@ class TranslationManager extends AbstractManager
      * @return bool
      */
     public function saveDtoTranslation(AbstractCmsDto $dto, int $languageId, array $translation) {
+        $this->renderedTranslationCache = null;
         $translatableFields = $dto->getTranslatableFields();
 
         if(!$translatableFields) {
@@ -210,20 +211,23 @@ class TranslationManager extends AbstractManager
            return null;
         }
         $type = $itemDto->getTableName();
-        $mapper = TranslationMapper::getInstance();
+        $key = [$type, $id];
+        if ($this->renderedTranslationCache !== null && $this->renderedTranslationCache['key'] === $key) {
+            return $this->renderedTranslationCache['values'];
+        }
 
-        if(!$this->translationDto) {
-            $this->translationDto = $mapper->getItemsAllTranslations($id, $type);
+        $mapper = TranslationMapper::getInstance();
+        $translations = [];
+        foreach ($mapper->getItemsAllTranslations($id, $type) as $value) {
+            $translations[$value->getLanguageId()] = ['language_name' => $value->getName(), 'value' => $value->getTranslation()];
         }
-        $res = [];
-        foreach ($this->translationDto as $key => $value){
-            $res[$value->getLanguageId()] = ['language_name' => $value->getName(), 'value' => $value->getTranslation()];
-        }
-        return $res;
+        $this->renderedTranslationCache = ['key' => $key, 'values' => $translations];
+        return $translations;
     }
 
 
     public function deleteItemsTranslations($itemDto) {
+        $this->renderedTranslationCache = null;
         $mapper = TranslationMapper::getInstance();
         $tableName = $itemDto->getTableName();
         $id = $itemDto->getId();

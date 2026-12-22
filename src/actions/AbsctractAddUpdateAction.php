@@ -248,7 +248,7 @@ abstract class AbsctractAddUpdateAction extends AbsctractCmsAction
      * @throws NgsValidationException
      * @throws DebugException
      */
-    public function getRequestParameters(string $type, $dto = null, array $requestData = null): array
+    public function getRequestParameters(string $type, $dto = null, ?array $requestData = null): array
     {
         $requestData = $this->getManager()->getRequestParameters($type, $this->getAdditionalValidators(), $dto, $this->args(), $requestData);
         $this->hasNotFilledRequiredFields = $requestData['hasNotFilledRequiredFields'];
@@ -389,15 +389,22 @@ abstract class AbsctractAddUpdateAction extends AbsctractCmsAction
             }
         }
         $mediasManager = MediasManager::getInstance();
-        foreach ($_FILES['image']['name'] as $key => $file){
+        foreach ($_FILES['image']['name'] ?? [] as $key => $name){
+            $path = $_FILES['image']['tmp_name'][$key] ?? '';
+            if (($_FILES['image']['error'][$key] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($path)) {
+                continue;
+            }
+            $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            $image = @getimagesize($path);
+            if (!$image || $mediasManager->getTypeByExtension($extension) !== 'image'
+                || $image['mime'] !== (MediasManager::CONTENT_TYPES[$extension] ?? null)) {
+                continue;
+            }
             if(isset($newDescriptions[$key]) && $newDescriptions[$key]){
                 $imgDescription = $newDescriptions[$key];
             }else{
                 $imgDescription = "";
             }
-
-            $path = $_FILES['image']['tmp_name'][$key];
-            $name = $_FILES["image"]["name"][$key];
 
             $mainImageIndex = null;
             if($this->args()->mainImage) {
@@ -421,18 +428,22 @@ abstract class AbsctractAddUpdateAction extends AbsctractCmsAction
      * @param $itemDto
      */
     private function addAttachedFile($manager, $itemDto){
-        $mediasManager = \admin\managers\medias\MediasManager::getInstance();
+        $mediasManager = class_exists(\admin\managers\medias\MediasManager::class)
+            ? \admin\managers\medias\MediasManager::getInstance()
+            : MediasManager::getInstance();
+        $allowedTypes = method_exists($manager, 'getAllowedFileTypesToUpload')
+            ? $manager->getAllowedFileTypesToUpload()
+            : null;
+        $fileInfo = new \finfo(FILEINFO_MIME_TYPE);
 
-        foreach ($_FILES['attachedFile']['name'] as $key => $file) {
-            if(method_exists($this->getManager(), 'getAllowedFileTypesToUpload')) {
-                $allowedTypes = $this->getManager()->getAllowedFileTypesToUpload();
-                if(!in_array($_FILES['attachedFile']['type'][$key], $allowedTypes)) {
-                    continue;
-                }
+        foreach ($_FILES['attachedFile']['name'] ?? [] as $key => $name) {
+            $path = $_FILES['attachedFile']['tmp_name'][$key] ?? '';
+            if (($_FILES['attachedFile']['error'][$key] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($path)) {
+                continue;
             }
-            $path = $_FILES['attachedFile']['tmp_name'][$key];
-            $name = $_FILES["attachedFile"]["name"][$key];
-
+            if ($allowedTypes !== null && !in_array($fileInfo->file($path), $allowedTypes, true)) {
+                continue;
+            }
             $mediasManager->createMediaFromFile($path, $name, $itemDto->getId(), $itemDto->getTableName());
         }
     }

@@ -81,6 +81,29 @@ class ExportTemplateMapper extends AbstractMysqlMapper
     }
 
 
+    /** Update only a template in the caller's own export configuration. */
+    public function updateOwnedTemplate(ExportTemplateDto $template): bool
+    {
+        $sql = sprintf(
+            'UPDATE `%s` SET `name` = :name, `fields` = :fields WHERE `id` = :id AND `user_id` = :userId AND `item_type` = :itemType',
+            $this->getTableName()
+        );
+        $changed = $this->executeUpdate($sql, [
+            'id' => $template->getId(),
+            'userId' => $template->getUserId(),
+            'itemType' => $template->getItemType(),
+            'name' => $template->getName(),
+            'fields' => $template->getFields(),
+        ]);
+        if ($changed !== 0) {
+            return $changed !== null;
+        }
+        // MySQL reports zero changed rows when a retry submits identical values.
+        $stored = $this->getSavedTemplateById($template->getId());
+        return $stored !== null && (int) $stored->getUserId() === (int) $template->getUserId()
+            && $stored->getItemType() === $template->getItemType();
+    }
+
     private string $GET_USER_SAVED_TEMPLATES_BY_TYPE = 'SELECT * FROM `%s` WHERE `user_id` = :userId AND `item_type`=:itemType ORDER BY `id` DESC';
 
     /**

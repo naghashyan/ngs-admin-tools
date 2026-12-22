@@ -1,6 +1,5 @@
 {
   "name": "naghashyan/ngs-admin-tools",
-  "version": "v1.0.20",
   "type": "library",
   "description": "NGS framework admin panel",
   "keywords": [
@@ -16,13 +15,18 @@
     }
   ],
   "require": {
-    "php": ">=8.0",
-    "naghashyan/ngs-php-framework": "^4",
-    "phpoffice/phpspreadsheet": "^1.2",
-    "monolog/monolog": "^3.5",
-    "denissimon/formula-parser": "^2.7",
-    "lcobucci/jwt": "*",
-    "pubnub/pubnub": "^6.1"
+    "php": "~8.4.0 || ~8.5.0 || ~8.6.0",
+    "ext-curl": "*",
+    "ext-pdo": "*",
+    "denissimon/formula-parser": "^2.7.2",
+    "jaybizzle/crawler-detect": "^1.4",
+    "lcobucci/jwt": "^5.7",
+    "monolog/monolog": "^3.14",
+    "naghashyan/ngs-php-framework": "^4.6",
+    "phpmailer/phpmailer": "^7.5",
+    "phpoffice/phpspreadsheet": "^5.13",
+    "pubnub/pubnub": "^9.0.3",
+    "smarty/smarty": "^5.9.5"
   },
   "autoload": {
     "psr-4": {

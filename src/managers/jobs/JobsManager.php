@@ -304,7 +304,10 @@ class JobsManager extends AbstractManager {
      */
     private function runJobAsync(int $jobId) {
         $os = substr(php_uname(), 0, 7);
-        $backgroundExecutor = 'php ' .  __DIR__ . '/../../bin/run_job_in_background.php -job_id=' . $jobId . ' -env=' . NGS()->getEnvironment();
+        $script = __DIR__ . '/../../bin/run_job_in_background.php';
+        $backgroundExecutor = 'php ' . escapeshellarg($script)
+            . ' ' . escapeshellarg('-job_id=' . $jobId)
+            . ' ' . escapeshellarg('-env=' . NGS()->getEnvironment());
         if ($os == "Windows"){
             $resource = popen("start /B ". $backgroundExecutor, "r");
             pclose($resource);

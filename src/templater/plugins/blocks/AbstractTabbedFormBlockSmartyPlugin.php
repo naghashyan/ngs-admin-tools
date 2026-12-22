@@ -29,9 +29,9 @@ abstract class AbstractTabbedFormBlockSmartyPlugin extends AbstractBlockSmartyPl
             if($index == $len - 1) {
               $isLast = "is_last";
             }
-            $tabName = str_replace(' ', '_', $tab);
+            $tabName = $this->escapeMarkupValue(str_replace(' ', '_', $tab));
             $tabsTags .= '<li class="tab col s3 ' . $isLast . '"><a href="#' . $tabName . '_tab" class="f_tabTitle"
-                                                          id="' . $tabName . '_tab_title">' . $tab . '<i class="icon-svg33"></i></a></li>';
+                                                          id="' . $tabName . '_tab_title">' . $this->escapeMarkupValue($tab) . '<i class="icon-svg33"></i></a></li>';
         }
         $tabsTags .= '</ul></div></div></div>';
 

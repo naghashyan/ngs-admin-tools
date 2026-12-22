@@ -19,6 +19,7 @@ namespace ngs\AdminTools\dal\mappers;
 use ngs\AdminTools\dal\dto\NgsRuleDto;
 use ngs\dal\dto\AbstractDto;
 use ngs\dal\mappers\AbstractMysqlMapper;
+use ngs\AdminTools\util\Sql;
 
 class NgsRuleMapper extends AbstractMysqlMapper
 {
@@ -75,6 +76,18 @@ class NgsRuleMapper extends AbstractMysqlMapper
     /**
      * @var string
      */
+    /** Keep bulk rule deletion parameterized on legacy NGS Framework 4 releases. */
+    public function deleteByPKs(array $ids): ?int
+    {
+        if (!$ids) {
+            return null;
+        }
+        $params = [];
+        $inCondition = Sql::bindList($ids, $params);
+        $sql = sprintf('DELETE FROM `%s` WHERE `%s` IN (%s)', $this->getTableName(), $this->getPKFieldName(), $inCondition);
+        return $this->executeQuery($sql, $params);
+    }
+
     private $GET_RULE_BY_ID = 'SELECT * FROM %s WHERE `id` = :id';
 
     /**
@@ -102,9 +115,13 @@ class NgsRuleMapper extends AbstractMysqlMapper
      * @param array $ids
      */
     public function getRulesByIds(array $ids) {
-        $inCondition = implode(",", $ids);
+        if (!$ids) {
+            return [];
+        }
+        $params = [];
+        $inCondition = Sql::bindList($ids, $params);
         $sqlQuery = sprintf($this->GET_RULES_BY_IDS, $this->getTableName(), $inCondition);
-        return $this->fetchRows($sqlQuery, []);
+        return $this->fetchRows($sqlQuery, $params);
     }
 
 
@@ -195,7 +212,7 @@ class NgsRuleMapper extends AbstractMysqlMapper
      *
      * @throws \ngs\exceptions\DebugException
      */
-    public function createRule(string $ruleName, string $name, array $conditions, array $actions, int $priority, int $itemId = null) {
+    public function createRule(string $ruleName, string $name, array $conditions, array $actions, int $priority, ?int $itemId = null) {
         $newRule = new NgsRuleDto();
         $newRule->setRuleName($ruleName);
         $newRule->setName($name);

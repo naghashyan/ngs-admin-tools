@@ -36,8 +36,9 @@ class NgsViewTabbedFormBlockSmartyPlugin extends AbstractTabbedFormBlockSmartyPl
     {
         if (!$repeat) {
             $variables = $this->getPluginVariables();
-            $tabs = $variables['tabs'];
+            $tabs = $variables['tabs'] ?? [];
             if (!$tabs) {
+                $this->deletePluginVariables();
                 return "";
             }
 

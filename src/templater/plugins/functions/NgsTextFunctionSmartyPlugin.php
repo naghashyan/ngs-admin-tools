@@ -49,7 +49,7 @@ class NgsTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         if ($isTranslatable) {
             $paramsForTranslations = [
                 'field_name' => $name,
-                'display_name' => $params['display_name'],
+                'display_name' => $params['display_name'] ?? $this->getDisplayName($name),
                 'is_view_mode' => $viewMode
             ];
             $translateInputs = $this->getTranslateInputsForField('ngsText', $paramsForTranslations);
@@ -58,7 +58,7 @@ class NgsTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
 
         $classToFormItem = isset($params['class_form_item']) ? " " . $params['class_form_item'] : " ";
         $classToInputField = isset($params['class_input_field']) ? " " . $params['class_input_field'] : " ";
-        $containerId = isset($params['id']) ? 'id="' . $params['id'] . '" ' : " ";
+        $containerId = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) . '" ' : " ";
         $customText = isset($params['help_text']) ? $params['help_text'] : '';
         $helpText = $this->getHelpText($params, $customText);
         $rule = $this->getRule($params);
@@ -69,7 +69,9 @@ class NgsTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                 $innerTexts = [];
                 foreach ($names as $singleName) {
                     $fieldGetter = 'get' . $this->underlinesToCamelCase($singleName);
-                    $innerTexts[] = $dto->$fieldGetter();
+                    if ($dto->hasReadAccess($singleName)) {
+                        $innerTexts[] = $dto->$fieldGetter();
+                    }
                 }
                 $innerText = implode(" - ", $innerTexts);
             } else {
@@ -82,7 +84,7 @@ class NgsTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $attributesForInputTag = '';
         if (isset($params['attributes_for_input_tag']) && !empty($params['attributes_for_input_tag'])) {
             foreach ($params['attributes_for_input_tag'] as $attributeName => $attributeValue) {
-                $attributesForInputTag .= $attributeName . '="' . $attributeValue . '" ';
+                $attributesForInputTag .= $this->renderMarkupAttribute($attributeName, $attributeValue);
             }
         }
 
@@ -121,8 +123,8 @@ class NgsTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     protected function getFunctionTemplate(array $params): string
     {
 
-        return '<div ' . $params['container_id'] . ' class="form-item' . $params['viewModeClass'] . $params['class_to_form_item'] . '">
-                    <div class="input-field' . $params['class_to_input_field'] . '">' .
+        return '<div ' . $params['container_id'] . ' class="form-item' . $params['viewModeClass'] . $this->escapeMarkupValue($params['class_to_form_item']) . '">
+                    <div class="input-field' . $this->escapeMarkupValue($params['class_to_input_field']) . '">' .
             $params['innerHTML']
             . '</div>
                     <div class="icons-box">
@@ -141,14 +143,14 @@ class NgsTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         if (!$viewMode) {
             $errorField = $params['has_error_field'] ? '<span class="f_field-error is_hidden field-error"></span>' : '';
 
-            return '<label for="' . $params['element_id'] . '">' . $params['displayName'] . '</label>' . $syncSage . '
-                    <input ' . $params['attributes_for_input_tag'] . $originalLanguage . 'id="' . $params['element_id'] . '"
-                       name="' . $params['name'] . '" type="text"
-                       placeholder="' . $params['displayName'] . '"
-                       value="' . $params['innerText'] . '"' . '>' . $errorField . $params['translations'];
+            return '<label for="' . $this->escapeMarkupValue($params['element_id']) . '">' . $this->escapeMarkupValue($params['displayName']) . '</label>' . $syncSage . '
+                    <input ' . $params['attributes_for_input_tag'] . $originalLanguage . 'id="' . $this->escapeMarkupValue($params['element_id']) . '"
+                       name="' . $this->escapeMarkupValue($params['name']) . '" type="text"
+                       placeholder="' . $this->escapeMarkupValue($params['displayName']) . '"
+                       value="' . $this->escapeMarkupValue($params['innerText']) . '"' . '>' . $errorField . $params['translations'];
         } else {
-            return '<label>' . $params['displayName'] . '</label>' . $syncSage . '
-                    <span is_not_required="true"' . $originalLanguage . 'class="view-text f_form-item-view-mode" id="' . $params['element_id'] . '"> ' . $params['innerText'] . '</span>' . $params['translations'];
+            return '<label>' . $this->escapeMarkupValue($params['displayName']) . '</label>' . $syncSage . '
+                    <span is_not_required="true"' . $originalLanguage . 'class="view-text f_form-item-view-mode" id="' . $this->escapeMarkupValue($params['element_id']) . '"> ' . $this->escapeMarkupValue($params['innerText']) . '</span>' . $params['translations'];
         }
     }
 

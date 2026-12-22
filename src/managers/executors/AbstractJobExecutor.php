@@ -75,7 +75,7 @@ abstract class AbstractJobExecutor
      *
      * @return array
      */
-    public function runJob(Closure $progressTracker = null) :array {
+    public function runJob(?Closure $progressTracker = null) :array {
         $result = $this->execute($progressTracker);
         return $result;
     }
@@ -112,5 +112,5 @@ abstract class AbstractJobExecutor
      *
      * @return array
      */
-    protected abstract function execute( Closure $progressTracker = null) :array;
+    protected abstract function execute( ?Closure $progressTracker = null) :array;
 }

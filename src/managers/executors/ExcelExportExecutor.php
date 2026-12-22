@@ -19,6 +19,9 @@ use ngs\AdminTools\dal\binparams\NgsCmsParamsBin;
 use ngs\AdminTools\managers\AbstractCmsManager;
 use ngs\AdminTools\util\MathUtil;
 use ngs\AdminTools\util\StringUtil;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use PhpOffice\PhpSpreadsheet\Reader\Csv;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
@@ -58,7 +61,7 @@ class ExcelExportExecutor extends AbstractJobExecutor
      *
      * @return array
      */
-    protected function execute(Closure $progressTracker = null): array
+    protected function execute(?Closure $progressTracker = null): array
     {
         $this->memoryUsageStart = memory_get_peak_usage(true);
         $managerClass = $this->params['manager'];
@@ -181,10 +184,10 @@ class ExcelExportExecutor extends AbstractJobExecutor
     protected function addDataToCsv($file, $itemDtos, bool $withHeader)
     {
         if ($withHeader) {
-            fputcsv($file, $this->getCsvHeaders());
+            fputcsv($file, $this->getCsvHeaders(), escape: '');
         }
         foreach ($itemDtos as $itemDto) {
-            fputcsv($file, $this->getCsvRowData($itemDto));
+            fputcsv($file, $this->getCsvRowData($itemDto), escape: '');
         }
         return $file;
     }
@@ -321,14 +324,21 @@ class ExcelExportExecutor extends AbstractJobExecutor
     private function convertCsvToExcel($csvFilePath, $csvFileNames, $fileTitles = [])
     {
         try {
-            $reader = IOFactory::createReader('Csv');
+            // CSV originates from database values. Preserve formula-like strings as text.
+            $reader = (new Csv())->setEscapeCharacter('')->setValueBinder(new class extends DefaultValueBinder {
+                public static function dataTypeForValue(mixed $value): string
+                {
+                    return is_string($value) && str_starts_with($value, '=')
+                        ? DataType::TYPE_STRING
+                        : parent::dataTypeForValue($value);
+                }
+            });
             $objPHPExcel = $reader->load($csvFilePath . '/' . $csvFileNames[0]);
 
             if (count($csvFileNames) > 1) {
                 $objPHPExcel->getActiveSheet()->setTitle($fileTitles[0]);
                 for ($i = 1; $i < count($csvFileNames); $i++) {
-                    $newReader = IOFactory::createReader('Csv');
-                    $newObjPHPExcel = $newReader->load($csvFilePath . '/' . $csvFileNames[$i]);
+                    $newObjPHPExcel = $reader->load($csvFilePath . '/' . $csvFileNames[$i]);
                     $newObjPHPExcel->getActiveSheet()->setTitle($fileTitles[$i]);
                     $objPHPExcel->addExternalSheet($newObjPHPExcel->getActiveSheet());
                 }
@@ -387,7 +397,13 @@ class ExcelExportExecutor extends AbstractJobExecutor
         if (isset($this->params['filter']) && is_array($this->params['filter'])) {
             $paramFilter = $this->params['filter'];
         } else {
-            $paramFilter = isset($this->params['filter']) ? json_decode($this->params['filter'], true) : [];
+            $paramFilter = !empty($this->params['filter'])
+                ? json_decode($this->params['filter'], true, 512, JSON_THROW_ON_ERROR)
+                : [];
+        }
+
+        if (!is_array($paramFilter)) {
+            throw new \InvalidArgumentException('Invalid export filter');
         }
 
         $searchData = null;
@@ -408,19 +424,21 @@ class ExcelExportExecutor extends AbstractJobExecutor
             $filter[$key] = $value;
         }
 
-        if (!isset($filter['and'])) {
-            $filter['and'] = [];
+        if (array_is_list($filter)) {
+            $filter = ['and' => $filter];
         }
+        $filter['and'] ??= [];
 
-        if (($this->params['totalSelection'] === true || $this->params['totalSelection'] === 'true') && $this->params['unCheckedElements']) {
+        $totalSelection = in_array($this->params['totalSelection'], [true, 'true'], true);
+        if ($totalSelection && $this->params['unCheckedElements']) {
             if (is_array($this->params['unCheckedElements'])) {
                 $filter['and'][] = ['fieldName' => 'id', 'conditionType' => 'not_in', 'searchValue' => $this->params['unCheckedElements']];
             } else {
                 $filter['and'][] = ['fieldName' => 'id', 'conditionType' => 'not_in', 'searchValue' => explode(',', $this->params['unCheckedElements'])];
             }
-        } else if (($this->params['totalSelection']) && !$this->params['unCheckedElements']) {
+        } else if ($totalSelection) {
             $filter['and'][] = ['fieldName' => 'id', 'conditionType' => 'not_in', 'searchValue' => [-1]];
-        } else if ($this->params['totalSelection'] === 'false' || !$this->params['totalSelection']) {
+        } else if (in_array($this->params['totalSelection'], [false, 'false', '', 0, '0'], true)) {
             if ($this->params['checkedElements']) {
                 if (is_array($this->params['checkedElements'])) {
                     $inCondition = $this->params['checkedElements'];

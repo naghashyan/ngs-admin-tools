@@ -48,13 +48,13 @@
                             <button class="small with-icon button outline-light-basik primary dropdown-toggle">
                                 <i class="fas fa-star"></i>
                             </button>
-                            <div class="dropdown-box f_favorite-filter" ngs-filter-type="{$ns.itemType}">
+                            <div class="dropdown-box f_favorite-filter" ngs-filter-type="{$ns.itemType|escape}">
                                 <div class="saved-filters f_saved-filters">  {* Saved filters go this box, and which filter is selected will be with active class*}
                                     {foreach from=$ns.favoriteFilters item=favoriteFilter}
                                         <a href="javascript:void(0)"
                                            class='f_saved-filter {if $ns.favoriteFilter && $ns.favoriteFilter == $favoriteFilter->getName()}active{/if}'
-                                           ngs-filter-id={$favoriteFilter->getId()} ngs-filter='{$favoriteFilter->getFilter()}'>
-                                            <span><span class="f_filter-display-name">{$favoriteFilter->getName()}</span><i
+                                           ngs-filter-id="{$favoriteFilter->getId()|escape}" ngs-filter="{$favoriteFilter->getFilter()|escape}">
+                                            <span><span class="f_filter-display-name">{$favoriteFilter->getName()|escape}</span><i
                                                         class="icon-trash f_delete-filter"></i></span>
                                         </a>
                                     {/foreach}
@@ -123,14 +123,14 @@
                             </li>
                         {/block}
                         {foreach from=$ns.visibleFields key=field item=fieldInfo}
-                            <li id="{$fieldInfo["data_field_name"]}"
-                                    {if $fieldInfo["sortable"]} class="f_sorting sorted {if isset($ns.sortingParam[$fieldInfo["data_field_name"]])} {$ns.sortingParam[$fieldInfo["data_field_name"]]}{/if}" {/if}
-                                data-im-sorting="{$fieldInfo["data_field_name"]}"
-                                    {if isset($ns.sortingParam[$fieldInfo["data_field_name"]])} data-im-order="{$ns.sortingParam[$fieldInfo["data_field_name"]]}"{/if}>
+                            <li id="{$fieldInfo["data_field_name"]|escape}"
+                                    {if $fieldInfo["sortable"]} class="f_sorting sorted {if isset($ns.sortingParam[$fieldInfo["data_field_name"]])} {$ns.sortingParam[$fieldInfo["data_field_name"]]|escape}{/if}" {/if}
+                                data-im-sorting="{$fieldInfo["data_field_name"]|escape}"
+                                    {if isset($ns.sortingParam[$fieldInfo["data_field_name"]])} data-im-order="{$ns.sortingParam[$fieldInfo["data_field_name"]]|escape}"{/if}>
                                 {if isset($fieldInfo["display_name"])}
-                                    {$fieldInfo["display_name"]}
+                                    {$fieldInfo["display_name"]|escape}
                                 {else}
-                                    {$field}
+                                    {$field|escape}
                                 {/if}
                             </li>
                         {/foreach}
@@ -144,7 +144,7 @@
                     <div id="itemsContent" class="table-row-group f_cms-table-container">
                         {foreach from=$ns.itemDtos item=itemDto key=index name=itemDto}
                             <ul class="table-row f_table_row {block name="cms-list-content-row-class"}{/block} {if $itemDto->getStatus() AND $itemDto->getStatus() == 'inactive'} inactive {/if}"
-                                data-im-id="{$itemDto->getId()}" data-im-index="{$index}">
+                                data-im-id="{$itemDto->getId()|escape}" data-im-index="{$index|escape}">
                                 {block name="cms-list-content-additional-before"}
 
                                 {/block}
@@ -161,13 +161,13 @@
                                 {foreach from=$ns.visibleFields key=field item=fieldInfo}
                                     <li class="mobile-view">
                                         {if isset($fieldInfo["display_name"])}
-                                            {$fieldInfo["display_name"]}
+                                            {$fieldInfo["display_name"]|escape}
                                         {else}
-                                            {$field}
+                                            {$field|escape}
                                         {/if}
                                     </li>
-                                    <li class="f_{$field|replace:'get':''}">
-                                        {$itemDto->$field()}
+                                    <li class="f_{$field|replace:'get':''|escape}">
+                                        {$itemDto->$field()|escape}
                                     </li>
                                 {/foreach}
                                 {if $ns.actions|@count}
@@ -175,8 +175,8 @@
                                         {block name="actions"}
                                             {*<div class="buttons-items-box">*}
                                             {foreach from=$ns.actions item=action name=action}
-                                                <button class="button btn-link outline with-small-icon {$action}-btn f_{$action}_btn dark"
-                                                        data-im-id="{$itemDto->getId()}">
+                                                <button class="button btn-link outline with-small-icon {$action|escape}-btn f_{$action|escape}_btn dark"
+                                                        data-im-id="{$itemDto->getId()|escape}">
                                                     {if $action == "play" }
                                                         <i class="icon-play"></i>
                                                     {elseif $action == "reject"}
@@ -229,7 +229,7 @@
                 </div>
             </li>
             {foreach from=$ns.visibleFields key=field item=fieldInfo}
-                <li>{literal}${{/literal}{$fieldInfo['data_field_name']}{literal}}{/literal}</li>
+                <li>{literal}${{/literal}{$fieldInfo['data_field_name']|escape}{literal}}{/literal}</li>
             {/foreach}
             {literal}
                 <li class="right-align">

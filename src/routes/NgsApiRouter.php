@@ -28,7 +28,7 @@ class NgsApiRouter extends NgsRoutes
      *
      * @return Object Array
      */
-    protected function getRouteConfig() :?array
+    protected function getRouteConfig(?string $package = null): ?array
     {
         if ($this->routes == null) {
             $routesDir = NGS()->getConfigDir() . '/routes';

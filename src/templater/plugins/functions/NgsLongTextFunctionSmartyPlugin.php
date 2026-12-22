@@ -35,10 +35,10 @@ class NgsLongTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $innerText = '';
         $classToFormItem = isset($params['class_form_item']) ? " " .$params['class_form_item'] : " ";
         $classToInputField = isset($params['class_input_field']) ? " " .$params['class_input_field'] : " ";
-        $containerId = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $containerId = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
         $helpText = $this->getHelpText($params);
         $fieldGetter = 'get' . $this->underlinesToCamelCase($params['name']);
-        $isViewMode = isset($params['view_mode']) ? true : false;
+        $isViewMode = !empty($params['view_mode']) || !$dto->hasWriteAccess($params['name']);
 
         if(!$dto->hasReadAccess($params['name'])){
             return "";
@@ -53,7 +53,7 @@ class NgsLongTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         if($isTranslatable){
             $paramsForTranslations = [
                 'field_name' => $params['name'],
-                'display_name' => $params['display_name'],
+                'display_name' => $params['display_name'] ?? $this->getDisplayName($params['name']),
                 'sync_icon_should_be' => isset($params['sync_with_sage']) && $params['sync_with_sage'],
                 'sync_h2_icon_should_be' => isset($params['sync_with_h2']) && $params['sync_with_h2']
             ];
@@ -92,17 +92,17 @@ class NgsLongTextFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $syncSage .= $params['h2_sync'] ? '<i class="icon-master-icon master-field-icon"><div class="tooltip">Catalog master field</div></i>' : '';
         $originalLanguage = $params['isTranslatable'] ? ' language-id="original" ' : ' ';
 
-        return '<div ' . $params['container_id'] . ' class="form-item richtext' . $params['class_to_form_item'] . '">
+        return '<div ' . $params['container_id'] . ' class="form-item richtext' . $this->escapeMarkupValue($params['class_to_form_item']) . '">
                     <div class="form-group">
-                        <div class="input-field date-box col s6' . $params['class_to_input_field'] . '">
+                        <div class="input-field date-box col s6' . $this->escapeMarkupValue($params['class_to_input_field']) . '">
                         <div' . $originalLanguage . '>
-                                <label>' . $params['displayName'] . '</label>' . $syncSage . '
-                                    <textarea id="' . $params['element_id'] . '"
+                                <label>' . $this->escapeMarkupValue($params['displayName']) . '</label>' . $syncSage . '
+                                    <textarea id="' . $this->escapeMarkupValue($params['element_id']) . '"
                                       data-view-mode="' . $params['isViewMode'] . '"
-                                      name="' . $params['name'] . '"
+                                      name="' . $this->escapeMarkupValue($params['name']) . '"
                                       class="f_tinymce"
-                                      placeholder="' . $params['displayName'] . '" '
-            . '>' . $params['innerText'] . '
+                                      placeholder="' . $this->escapeMarkupValue($params['displayName']) . '" '
+            . '>' . $this->escapeMarkupValue($params['innerText']) . '
                                     </textarea>
                             </div>'
             . $params['translations'] .

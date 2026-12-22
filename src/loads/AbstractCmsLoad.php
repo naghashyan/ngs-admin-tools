@@ -200,7 +200,7 @@ abstract class AbstractCmsLoad extends AbstractLoad
     public function onNoAccess():void {
         $exception = new NoAccessException("home", -1);
         NGS()->getSessionManager()->logout();
-        $exception->setRedirectTo("login");
+        $exception->setRedirectTo("/login");
         throw $exception;
     }
 

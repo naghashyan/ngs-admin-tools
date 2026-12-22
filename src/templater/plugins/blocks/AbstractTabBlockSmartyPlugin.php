@@ -61,7 +61,7 @@ abstract class AbstractTabBlockSmartyPlugin extends AbstractBlockSmartyPlugin
      */
     protected function getBlockTemplate(array $params): string
     {
-        return '<ul class="form-content f_cms_tab-container" id="' . $params['tabName'] . '_tab">' . $params['content'] .
+        return '<ul class="form-content f_cms_tab-container" id="' . $this->escapeMarkupValue($params['tabName']) . '_tab">' . $params['content'] .
             '</ul>';
     }
 

@@ -17,6 +17,7 @@ namespace ngs\AdminTools\dal\mappers;
 
 use ngs\AdminTools\dal\dto\MediasDto;
 use ngs\dal\mappers\AbstractMysqlMapper;
+use ngs\AdminTools\util\Sql;
 use ngs\AdminTools\dal\mappers\AbstractCmsMapper;
 
 class MediasMapper extends AbstractCmsMapper
@@ -125,10 +126,11 @@ class MediasMapper extends AbstractCmsMapper
         if (!$itemIds) {
             return [];
         }
-        $inCondition = '(' . implode(",", $itemIds) . ')';
+        $params = ['itemType' => $itemType];
+        $inCondition = '(' . Sql::bindList($itemIds, $params, 'itemId') . ')';
         $sqlQuery = sprintf($this->GET_ITEMS_MAIN_IMAGE, $this->getTableName(), $inCondition);
         /** @var MediasDto[] $images */
-        $images = $this->fetchRows($sqlQuery, ['itemType' => $itemType]);
+        $images = $this->fetchRows($sqlQuery, $params);
 
         $leftItemIds = [];
         $foundIds = [];
@@ -146,9 +148,10 @@ class MediasMapper extends AbstractCmsMapper
             return $images;
         }
 
-        $inCondition = '(' . implode(",", $leftItemIds) . ')';
+        $params = ['itemType' => $itemType];
+        $inCondition = '(' . Sql::bindList($leftItemIds, $params, 'itemId') . ')';
         $sqlQuery = sprintf($this->GET_ITEMS_IMAGE, $this->getTableName(), $inCondition);
-        $leftImages = $this->fetchRows($sqlQuery, ['itemType' => $itemType]);
+        $leftImages = $this->fetchRows($sqlQuery, $params);
         foreach ($leftImages as $leftImage) {
             $images[] = $leftImage;
         }

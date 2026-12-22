@@ -71,8 +71,8 @@ class NgsViewDateFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         return '<div class="form-item view-mode">
                     
                     <div class="input-field">
-                        <label>' .$params['displayName']. '</label>' . $syncSage . '
-                        <span class="view-text f_form-item-view-mode">' .$params['innerText']. '</span>
+                        <label>' .$this->escapeMarkupValue($params['displayName']). '</label>' . $syncSage . '
+                        <span class="view-text f_form-item-view-mode">' .$this->escapeMarkupValue($params['innerText']). '</span>
                     </div>
                     <div class="icons-box">
                         ' .$params['helpText']. '

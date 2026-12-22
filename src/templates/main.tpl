@@ -11,7 +11,7 @@
             <link rel="icon" type="image/x-icon" href="{ngs cmd=get_static_path}/img/favicon.ico" sizes="16x16"/>
             <link rel="apple-touch-icon" href="{ngs cmd=get_static_path}/img/favicon.ico"/>
             <title>{block name="page_title"}NGS CMS{/block}</title>
-            {if $ns.hasPushNotificationSupport}<script src="{$ns.pushNotificationSdk}"></script>{/if}
+            {if $ns.hasPushNotificationSupport}<script src="{$ns.pushNotificationSdk|escape}"></script>{/if}
         {/block}
         {block name="header_controls"}
             {include file="{ngs cmd=get_template_dir ns='ngs-AdminTools'}/util/headerControls.tpl"}
@@ -22,10 +22,10 @@
 {block name='cms_body'}
     {if $ns.hasPushNotificationSupport}
         <input type="hidden" id="hasPushNotificationSupport" value="1">
-        <input type="hidden" id="pushNotificationPublishKey" value="{$ns.pushNotificationPublishKey}">
-        <input type="hidden" id="pushNotificationSubscribeKey" value="{$ns.pushNotificationSubscribeKey}">
-        <input type="hidden" id="pushNotificationUuid" value="{$ns.pushNotificationUuid}">
-        <input type="hidden" id="currentUserChannels" value="{$ns.currentUserChannels}">
+        <input type="hidden" id="pushNotificationPublishKey" value="{$ns.pushNotificationPublishKey|escape}">
+        <input type="hidden" id="pushNotificationSubscribeKey" value="{$ns.pushNotificationSubscribeKey|escape}">
+        <input type="hidden" id="pushNotificationUuid" value="{$ns.pushNotificationUuid|escape}">
+        <input type="hidden" id="currentUserChannels" value="{$ns.currentUserChannels|escape}">
     {/if}
 
     <main class="main-section">

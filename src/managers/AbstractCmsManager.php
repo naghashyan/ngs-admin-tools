@@ -501,7 +501,7 @@ abstract class AbstractCmsManager extends AbstractManager
      *
      * @return bool
      */
-    public function fieldIsUnique($fieldName, $fieldValue, int $itemId = null, int $companyId = null) {
+    public function fieldIsUnique($fieldName, $fieldValue, ?int $itemId = null, ?int $companyId = null) {
         $items = $this->getMapper()->getListByField($fieldName, $fieldValue, $itemId, $companyId);
         return count($items) === 0;
     }
@@ -777,7 +777,7 @@ abstract class AbstractCmsManager extends AbstractManager
      *
      * @return AbstractCmsDto[]
      */
-    public function getList(NgsCmsParamsBin $paramsBin = null)
+    public function getList(?NgsCmsParamsBin $paramsBin = null)
     {
         if ($paramsBin === null) {
             $paramsBin = new NgsCmsParamsBin();
@@ -862,16 +862,23 @@ abstract class AbstractCmsManager extends AbstractManager
      *
      * @return bool
      */
-    public function deleteByParams(NgsCmsParamsBin $paramsBin = null, bool $forceDelete = true)
+    public function deleteByParams(?NgsCmsParamsBin $paramsBin = null, bool $forceDelete = true)
     {
         if(!$forceDelete && $paramsBin) {
             $paramsBin = $this->modifyNgsListBinParams($paramsBin);
+            if (trim($paramsBin->getWhereCondition()['condition']) === '') {
+                return false;
+            }
             $itemsIds = $this->getIdsByParams($paramsBin);
             if(!$itemsIds) {
                 return true;
             }
             $paramsBin = new NgsCmsParamsBin();
-            $paramsBin->setWhereAndCondition(['dto' => $this->createDto(), 'field' => 'id'], '(' . implode(',', $itemsIds) . ')', 'in');
+            $paramsBin->setVersion(2);
+            $paramsBin->setFilter([
+                'table' => $this->createDto()->getTableName(),
+                'filter' => [['fieldName' => 'id', 'conditionType' => 'in', 'searchValue' => $itemsIds]],
+            ]);
         }
 
         if ($paramsBin === null) {
@@ -1074,7 +1081,7 @@ abstract class AbstractCmsManager extends AbstractManager
      * 
      * @return array
      */
-    public function getSelectionList(NgsCmsParamsBin $paramsBin = null)
+    public function getSelectionList(?NgsCmsParamsBin $paramsBin = null)
     {
         $key = 'default';
         if($paramsBin) {
@@ -1314,7 +1321,7 @@ abstract class AbstractCmsManager extends AbstractManager
      *
      * @return array
      */
-    private function validateRequest(?string $type, ?array $editFields, array $additionalValidators, $request, array $requestData = null, ?AbstractCmsDto $dto = null) {
+    private function validateRequest(?string $type, ?array $editFields, array $additionalValidators, $request, ?array $requestData = null, ?AbstractCmsDto $dto = null) {
         $fieldsWithValidators = $this->getValidators($type, $editFields, $additionalValidators);
         $validators = ValidateUtil::prepareValidators($fieldsWithValidators, $request, $requestData);
         $validators = $this->modifyPreparedValidators($validators, $request, $requestData, $dto);

@@ -34,14 +34,14 @@ class NgsTextareaFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $innerText = "";
         $classToFormItem = isset($params['class_form_item']) ? " " .$params['class_form_item'] : " ";
         $classToInputField = isset($params['class_input_field']) ? " " .$params['class_input_field'] : " ";
-        $containerId = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $containerId = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
 
         $isTranslatable = ($this->isFieldTranslatable($params['name']));
         $translateInputs = "";
         if($isTranslatable){
             $paramsForTranslations = [
                 'field_name' => $params['name'],
-                'display_name' => $params['display_name'],
+                'display_name' => $params['display_name'] ?? $this->getDisplayName($params['name']),
                 'is_view_mode' => false
             ];
             $translateInputs = $this->getTranslateInputsForField('ngsTextarea', $paramsForTranslations);
@@ -89,14 +89,13 @@ class NgsTextareaFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $originalLanguage = $params['isTranslatable']? ' language-id="original" ' : ' ';
 
 
-        return '<div '.$params['container_id'].' class="form-item' .$params['class_to_form_item'] .'">
-                    <div class="input-field date-box col s6' . $params['class_to_input_field'] . '">
+        return '<div '.$params['container_id'].' class="form-item' .$this->escapeMarkupValue($params['class_to_form_item']) .'">
+                    <div class="input-field date-box col s6' . $this->escapeMarkupValue($params['class_to_input_field']) . '">
                         
-                        <label for="'. $params['element_id'] .'">'. $params['display_name'] . '</label>' . $syncSage . '
-                            <textarea' . $originalLanguage . 'id="' . $params['element_id'] . '"
-                               name="' . $params['name'] . '" 
-                               placeholder = "' .$params['display_name'] . '"
-                               value="' . $params['innerText'] . '"' .'>'. $params['innerText'] .'</textarea>'
+                        <label for="'. $this->escapeMarkupValue($params['element_id']) .'">'. $this->escapeMarkupValue($params['display_name']) . '</label>' . $syncSage . '
+                            <textarea' . $originalLanguage . 'id="' . $this->escapeMarkupValue($params['element_id']) . '"
+                               name="' . $this->escapeMarkupValue($params['name']) . '"
+                               placeholder="' . $this->escapeMarkupValue($params['display_name']) . '">' . $this->escapeMarkupValue($params['innerText']) . '</textarea>'
                             . $params['translations'] .
                     '</div>
                     <div class="icons-box">

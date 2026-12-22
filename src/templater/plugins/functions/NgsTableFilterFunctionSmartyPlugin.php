@@ -49,7 +49,7 @@ class NgsTableFilterFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $currentFilterName = isset($params['current_filter_name']) ? $params['current_filter_name'] : "";
         $favoriteFiltersContent = $this->getFavoriteFiltersContent($favoriteFilters, $currentFilterName);
 
-        return '<div class="ngs-filter' .$class. '" id="' . $params['name'] . '">
+        return '<div class="ngs-filter' .$class. '" id="' . $this->escapeMarkupValue($params['name']) . '">
                  <div class="active-filters f_active-filters">
                   <div class="input-field">
                       <div class="page-box">
@@ -69,7 +69,7 @@ class NgsTableFilterFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                     <button title="Favourite" class="with-icon medium button outline-light-basik primary dropdown-toggle">
                      <i class="icon-favorite"></i>
                     </button>
-                    <div class="dropdown-box f_favorite-filter" ngs-filter-type="' . $params['table_name'] . '">' . $favoriteFiltersContent . '
+                    <div class="dropdown-box f_favorite-filter" ngs-filter-type="' . $this->escapeMarkupValue($params['table_name']) . '">' . $favoriteFiltersContent . '
                      <div class="input-field">
                       <input class="small f_filter-name" placeholder="Name"/>
                       <button class="apply-criteria button basic primary small f_save-filter">Save</button>

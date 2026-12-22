@@ -44,7 +44,7 @@ class NgsTableBulkActionsFunctionSmartyPlugin extends AbstractFunctionSmartyPlug
     protected function getFunctionTemplate(array $params): string
     {
         $class = isset($params['class_form_item']) ? " " .$params['class_form_item'] : "";
-        $id = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $id = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
         $withoutExport = isset($params['without_export']) && $params['without_export'];
         $withoutDelete = isset($params['without_delete']) && $params['without_delete'];
         $exportBtn = $withoutExport ? '' : '<a href="javascript:void(0)" class="f_bulk-action" data-type="export_excel">Export (.xls)</a>';
@@ -55,10 +55,10 @@ class NgsTableBulkActionsFunctionSmartyPlugin extends AbstractFunctionSmartyPlug
         $actions .= $deleteBtn ;
         if(isset($params['additional_actions']) && $params['additional_actions']) {
             foreach($params['additional_actions'] as $additionalAction) {
-                $actions .= '<a href="javascript:void(0)" class="f_bulk-action" data-type="' . $additionalAction['type'] . '">' .$additionalAction['name'] . '</a> ';
+                $actions .= '<a href="javascript:void(0)" class="f_bulk-action" data-type="' . $this->escapeMarkupValue($additionalAction['type']) . '">' . $this->escapeMarkupValue($additionalAction['name']) . '</a> ';
             }
         }
-        return '<div '.$id.' class="bulk-box dropdown' .$class .'">
+        return '<div '.$id.' class="bulk-box dropdown' . $this->escapeMarkupValue($class) . '">
                     <button class="button basic medium primary with-icon float-left dropdown-toggle" type="button">
                         Bulk actions
                         <i class="icon-svg3 right-icon"></i>

@@ -31,10 +31,10 @@ class PubNubPushNotificationSender extends AbstractPushNotificationSender
     private string $uuid;
 
     private function __construct($params) {
-        $this->publishKey = $params['NOTIFICATION_PUBLISH_KEY'] ?? null;
-        $this->subscribeKey = $params['NOTIFICATION_SUBSCRIBE_KEY'] ?? null;
-        $this->uuid = $params['NOTIFICATION_UUID'] ?? null;
-        $this->sdkLink = $params['NOTIFICATION_SDK_LINK'] ?? null;
+        $this->publishKey = $params['NOTIFICATION_PUBLISH_KEY'] ?? '';
+        $this->subscribeKey = $params['NOTIFICATION_SUBSCRIBE_KEY'] ?? '';
+        $this->uuid = $params['NOTIFICATION_UUID'] ?? '';
+        $this->sdkLink = $params['NOTIFICATION_SDK_LINK'] ?? '';
 
         $secretKey = $params['NOTIFICATION_SECRET_KEY'] ?? null;
 
@@ -46,7 +46,7 @@ class PubNubPushNotificationSender extends AbstractPushNotificationSender
         $pnconf->setSubscribeKey($this->subscribeKey);
         $pnconf->setPublishKey($this->publishKey);
         $pnconf->setSecretKey($secretKey);
-        $pnconf->setUuid($this->uuid);
+        $pnconf->setUserId($this->uuid);
 
         $pubnub = new PubNub($pnconf);
 

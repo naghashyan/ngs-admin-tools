@@ -43,7 +43,7 @@ class NgsCheckboxFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
 
         $classToFormItem = isset($params['class_form_item']) ? " " .$params['class_form_item'] : " ";
         $classToInputField = isset($params['class_input_field']) ? " " .$params['class_input_field'] : " ";
-        $containerId = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $containerId = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
         $fieldGetter = 'get' . $this->underlinesToCamelCase($params['name']);
 
 
@@ -94,13 +94,13 @@ class NgsCheckboxFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $disabled = $params['is_disabled'] ? ' disabled ' : ' ';
 
         if(!$params['viewMode']){
-            return '<div' . $params['container_id']. 'class="form-item' .$params['class_to_form_item'] .'">
+            return '<div' . $params['container_id']. 'class="form-item' .$this->escapeMarkupValue($params['class_to_form_item']) .'">
                     <div class="checkbox-item">
-                        <label for="' . $params['element_id'] . '">
-                            <input' . $disabled . 'type="checkbox" ' . $params['checked'] . ' id="' . $params['element_id'] . '" name="' . $params['name'] . '" 
-                            class="filled-in check-item' . $params['class_to_input_field'] . '">
+                        <label for="' . $this->escapeMarkupValue($params['element_id']) . '">
+                            <input' . $disabled . 'type="checkbox" ' . $params['checked'] . ' id="' . $this->escapeMarkupValue($params['element_id']) . '" name="' . $this->escapeMarkupValue($params['name']) . '"
+                            class="filled-in check-item' . $this->escapeMarkupValue($params['class_to_input_field']) . '">
                             <span></span>
-                                ' . $params['displayName'] . '
+                                ' . $this->escapeMarkupValue($params['displayName']) . '
                         </label>' . $syncSage . '
                     </div>
                     <div class="icons-box">
@@ -115,7 +115,7 @@ class NgsCheckboxFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                      <span class="view-checkbox' .$params['checked']. '">
                         <i class="icon-svg257 not-checked"></i>
                      </span>'
-                . $params['displayName'] .
+                . $this->escapeMarkupValue($params['displayName']) .
                 '</label>' . $syncSage . '
                 </div>
                     <div class="icons-box">

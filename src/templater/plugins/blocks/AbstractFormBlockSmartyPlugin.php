@@ -55,7 +55,7 @@ abstract class AbstractFormBlockSmartyPlugin extends AbstractBlockSmartyPlugin
      */
     protected function formHasInnerGroup($content): bool
     {
-        return strpos($content, 'ngs-block-form-content-item');
+        return str_contains($content, 'ngs-block-form-content-item');
     }
 
 

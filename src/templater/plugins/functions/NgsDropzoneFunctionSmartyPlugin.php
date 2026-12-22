@@ -31,7 +31,7 @@ class NgsDropzoneFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     {
 
         $class = isset($params['class_form_item']) ? " " . $params['class_form_item'] : "";
-        $id = isset($params['id']) ? 'id="' . $params['id'] . '" ' : " ";
+        $id = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) . '" ' : " ";
         $hasReadAccess = isset($params['imageHasReadAccess']) ? $params['imageHasReadAccess'] : true;
         $hasWriteAccess = isset($params['imageHasWriteAccess']) ? $params['imageHasWriteAccess'] : true;
 
@@ -59,7 +59,7 @@ class NgsDropzoneFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     protected function getFunctionTemplate(array $params): string
     {
         $writeAccess = ' data-write-access="' . ($params['hasWriteAccess'] ? 'true' : 'false') . '" ';
-        return '<div' . $params['id'] . 'class="form-item' . $params['class'] . '">
+        return '<div' . $params['id'] . 'class="form-item' . $this->escapeMarkupValue($params['class']) . '">
         <input class="f_dropzone-hidden-input  is_hidden" >
                         <div ' . $writeAccess . ' class="upload-file-box f_all-dropzones-container">
                           

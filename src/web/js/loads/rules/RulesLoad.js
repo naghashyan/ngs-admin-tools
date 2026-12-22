@@ -1,6 +1,7 @@
 import AbstractCmsAddUpdateLoad from '../AbstractCmsAddUpdateLoad.js';
 import FilterManager from "../../util/FilterManager.js";
 import PageManager from "../../managers/PageManager.js";
+import StringUtility from "../../util/StringUtility.js";
 
 export default class RulesLoad extends AbstractCmsAddUpdateLoad {
 
@@ -95,7 +96,7 @@ export default class RulesLoad extends AbstractCmsAddUpdateLoad {
         NGS.action("ngs.AdminTools.actions.rules.save", {ruleName: ruleName, name: newRuleName, filter: filter, actions: [actions]}, function(res) {
             if(res.success) {
                 let renderTemplate = document.getElementById('existingRuleToCopy').innerHTML;
-                let newRuleRow = this.renderTemplate(renderTemplate, res);
+                const newRuleRow = NGS.toNode(StringUtility.interpolateTextTemplate(renderTemplate, res));
                 document.querySelector('.f_actual-rules').append(newRuleRow);
                 this._initRemoveRule(newRuleRow);
             }
@@ -175,29 +176,24 @@ export default class RulesLoad extends AbstractCmsAddUpdateLoad {
             return;
         }
 
-        let action = possibleActions[type];
-        let renderTemplate = "";
-        let assigmentSection = "";
-
+        const action = possibleActions[type];
+        const actionSection = document.querySelector('.f_action-section');
         if (action.type === 'formula') {
-            renderTemplate = document.getElementById('formulaActionToCopy').innerHTML;
-            let renderData = {possible_variables: ""};
-            for (let i = 0; i < action.possible_variables.length; i++) {
-                renderData.possible_variables += "<span class='formula-vvariable'>" + action.possible_variables[i].name_to_use + " - " +
-                    action.possible_variables[i].display_name
-                    + "</span><br>";
+            const content = document.getElementById('formulaActionToCopy').content.cloneNode(true);
+            const variables = content.querySelector('.f_possible-variables-to-use');
+            for (const variable of action.possible_variables) {
+                const label = document.createElement('span');
+                label.className = 'formula-vvariable';
+                label.textContent = variable.name_to_use + ' - ' + variable.display_name;
+                variables.append(label, document.createElement('br'));
             }
-            assigmentSection = this.renderTemplate(renderTemplate, renderData);
+            actionSection.replaceChildren(content);
         } else if (action.type === 'assign_text') {
-            renderTemplate = document.getElementById('textActionToCopy').innerHTML;
-            assigmentSection = this.renderTemplate(renderTemplate, {});
-
+            const content = document.getElementById('textActionToCopy').content.cloneNode(true);
+            actionSection.replaceChildren(content);
+        } else {
+            actionSection.replaceChildren();
         }
-
-
-        let actionSection = document.querySelector('.f_action-section');
-        actionSection.innerHTML = '';
-        actionSection.append(assigmentSection);
     }
 
 }

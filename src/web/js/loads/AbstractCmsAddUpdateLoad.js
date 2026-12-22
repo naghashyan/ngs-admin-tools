@@ -4,6 +4,7 @@ import PageManager from '../managers/PageManager.js';
 import DialogUtility from '../util/DialogUtility.js';
 import MaterialsUtils from '../util/MaterialsUtils.js';
 import ValidationUtility from '../util/ValidationUtility.js';
+import StringUtility from '../util/StringUtility.js';
 import Choices from "../lib/choices.min.js";
 import flatpickr from "../lib/flatpickr.min.js";
 import RowsListManager from "../managers/RowsListManager.js";
@@ -732,19 +733,16 @@ export default class AbstractCmsAddUpdateLoad extends AbstractLoad {
 
             let renderTemplate = document.getElementById(this.getRenderTemplate()).innerHTML;
             let table = document.querySelector("#" + this.getTabContainer() + " .f_cms-table-container");
-            let renderData = {};
-            for (let prop in formData) {
-                if (!formData.hasOwnProperty(prop)) {
-                    continue;
-                }
-                let temp = formData[prop].toString();
-                renderData[prop] = temp.replace(/(<([^>]+)>)/ig, '');
-            }
-            renderData.item_index = formData.tempId;
-            let selectBoxInnerValues = this.getSelectBoxInnerValues(formData, formElem);
-            let customParamsToAdd = this.getCustomParamsForTemplateRender();
-            renderData = {...renderData, ...selectBoxInnerValues, ...customParamsToAdd};
-            let contactRow = this.renderTemplate(renderTemplate, renderData);
+            const rowValues = {
+                ...formData,
+                item_index: formData.tempId,
+                ...this.getSelectBoxInnerValues(formData, formElem),
+            };
+            const renderData = Object.fromEntries(Object.entries(rowValues).map(
+                ([field, value]) => [field, StringUtility.escapeHtml(value)]
+            ));
+            // A subclass can supply trusted markup through the existing render hook.
+            const contactRow = this.renderTemplate(renderTemplate, {...renderData, ...this.getCustomParamsForTemplateRender()});
 
             let row = null;
             if (formData.tempId) {
@@ -1082,7 +1080,10 @@ export default class AbstractCmsAddUpdateLoad extends AbstractLoad {
         this.hideError(elem);
         elem.addClass('invalid');
         elem.addClass('ngs');
-        elem.parentNode.insertAdjacentHTML('beforeend', "<div class='ngs_validate'>" + msg + "</div>");
+        const error = document.createElement('div');
+        error.className = 'ngs_validate';
+        error.textContent = msg;
+        elem.parentNode.appendChild(error);
     }
 
     hideError(elem) {
@@ -1406,45 +1407,41 @@ export default class AbstractCmsAddUpdateLoad extends AbstractLoad {
             (!elementIsTinymce) ? element.classList.add("ngs", "invalid") : element.closest('.input-field').querySelector('.tox-tinymce').classList.add("ngs", "invalid");
         }
 
-        let errorElement = elementIsSelectbox ? element.closest('.choices').getElementsByClassName("ngs_validate")[0] : element.parentNode.getElementsByClassName("ngs_validate")[0];
-        let hasSameError = false;
+        const container = elementIsSelectbox ? element.closest('.choices') : element.parentNode;
+        const existingError = container.querySelector('.ngs_validate');
+        const displayName = element.closest('.form-item').querySelector('label')?.textContent ?? '';
+        const safeMessage = this.modifyMessage(message, displayName);
 
-
-        let displayName = element.closest('.form-item').querySelector('label').innerText;
-        message = this.modifyMessage(message, displayName);
-
-        if (errorElement) {
-            if (errorElement.getAttribute("data-validator-name") === validator) {
-                if (errorElement.innerHTML === message) {
-                    return;
-                } else {
-                    hasSameError = false;
-                    errorElement.remove();
-                }
-            } else {
+        if (existingError) {
+            if (existingError.dataset.validatorName !== validator || existingError.innerHTML === safeMessage) {
                 return;
             }
+            existingError.remove();
         }
 
-        if (!hasSameError) {
-            if (elementIsSelectbox) {
-                element.closest('.choices').insertAdjacentHTML('beforeend', "<div class='ngs_validate vertical_centered' data-validator-name='" + validator + "'>" + message + "</div>");
-            } else {
-                element.parentNode.insertAdjacentHTML('beforeend', "<div class='ngs_validate vertical_centered' data-validator-name='" + validator + "'>" + message + "</div>");
-            }
-        }
+        const error = document.createElement('div');
+        error.className = 'ngs_validate vertical_centered';
+        error.dataset.validatorName = validator;
+        error.innerHTML = safeMessage;
+        container.appendChild(error);
     }
 
-
     modifyMessage(message, displayName) {
-        let tempDiv = document.createElement('div');
-        tempDiv.innerHTML = message;
-        let wordToChange = tempDiv.querySelector('.f_fieldName');
-        if (!wordToChange) {
-            return message;
+        const source = document.createElement('template');
+        source.innerHTML = String(message ?? '');
+        const output = document.createElement('div');
+        for (const node of source.content.childNodes) {
+            if (node.nodeName === 'B') {
+                const emphasis = document.createElement('b');
+                emphasis.textContent = node.classList.contains('f_fieldName') && displayName
+                    ? displayName
+                    : node.textContent;
+                output.appendChild(emphasis);
+            } else {
+                output.append(node.textContent);
+            }
         }
-        wordToChange.innerHTML = displayName;
-        return tempDiv.innerHTML;
+        return output.innerHTML;
     }
 
 

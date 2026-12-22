@@ -40,6 +40,6 @@ class NgsNewLineFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      */
     protected function getFunctionTemplate(array $params): string
     {
-        return '<div class="new-line' . $params['class'] . '"></div>';
+        return '<div class="new-line' . $this->escapeMarkupValue($params['class']) . '"></div>';
     }
 }

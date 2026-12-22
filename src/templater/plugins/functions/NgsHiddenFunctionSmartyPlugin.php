@@ -31,14 +31,10 @@ class NgsHiddenFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     {
         $dto = $this->getDtoFromVariables();
 
-        $value = '';
         $fieldGetter = 'get' . $this->underlinesToCamelCase($params['name']);
-        if($dto && $dto->$fieldGetter()) {
-            $value = $dto->$fieldGetter();
-        }
-
-        if(!$value && isset($params['default_value'])) {
-            $value = $params['default_value'];
+        $value = $dto?->$fieldGetter();
+        if ($value === null || $value === '') {
+            $value = $params['default_value'] ?? '';
         }
 
         $templateParams = [
@@ -58,6 +54,6 @@ class NgsHiddenFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      */
     protected function getFunctionTemplate(array $params): string
     {
-        return '<input type="hidden" name="' . $params['name'] . '" value="' . $params['value'] . '">';
+        return '<input type="hidden" name="' . $this->escapeMarkupValue($params['name']) . '" value="' . $this->escapeMarkupValue($params['value']) . '">';
     }
 }

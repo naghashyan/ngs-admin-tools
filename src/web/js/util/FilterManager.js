@@ -629,7 +629,10 @@ export default class FilterManager {
             //the deleted items filter, should not be shown in UI
             newFilterItem.classList.add('is_hidden');
         }
-        newFilterItemNameContainer.innerHTML = `<span class="f_criteria-name">${name}</span>`;
+        const criteriaName = document.createElement('span');
+        criteriaName.className = 'f_criteria-name';
+        criteriaName.textContent = name;
+        newFilterItemNameContainer.appendChild(criteriaName);
 
         let criteriaRemoveBtn = document.createElement('button');
         criteriaRemoveBtn.classList.add('close-btn', 'f_remove-criteria');
@@ -763,22 +766,21 @@ export default class FilterManager {
 
             let type = filterData.type;
 
+            const label = document.createElement('span');
+            label.className = 'name';
+            label.textContent = filterData.value + ':';
+            const value = document.createElement('span');
+            value.className = 'value';
             if (type === 'checkbox') {
-                conditionPart.innerHTML = '<span class="name">' + filterData.value + ':</span> is <span class="value">' + (searchValue ? "true" : "false") + '</span>';
-            } else if (type === 'number' || type === 'date') {
-                conditionPart.innerHTML = '<span class="name">' + filterData.value + ':</span> <span class="value">' + this._getConditionText(condition) + ' ' + searchValue + '</span>';
+                value.textContent = searchValue ? 'true' : 'false';
+                conditionPart.append(label, ' is ', value);
             } else if (type === 'select') {
-                let possibleValues = filterData.possible_values;
-                let possibleValue = "";
-                for (let j = 0; j < possibleValues.length; j++) {
-                    if (possibleValues[j].id == searchValue) {
-                        possibleValue = possibleValues[j].value;
-                        break;
-                    }
-                }
-                conditionPart.innerHTML = '<span class="name">' + filterData.value + ':</span> ' + this._getConditionText(condition) + ' <span class="value">' + possibleValue + '</span>';
+                const option = filterData.possible_values.find(option => String(option.id) === String(searchValue));
+                value.textContent = option?.value ?? '';
+                conditionPart.append(label, ' ' + this._getConditionText(condition) + ' ', value);
             } else {
-                conditionPart.innerHTML = '<span class="name">' + filterData.value + ':</span> <span class="value">' + this._getConditionText(condition) + ' ' + searchValue + '</span>';
+                value.textContent = this._getConditionText(condition) + ' ' + searchValue;
+                conditionPart.append(label, ' ', value);
             }
 
             subConditionsContainer.appendChild(conditionPart);

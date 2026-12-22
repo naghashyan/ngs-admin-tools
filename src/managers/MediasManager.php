@@ -91,18 +91,14 @@ class MediasManager extends AbstractCmsManager
      * @throws \ngs\exceptions\DebugException
      */
     public function createMediaFromFile(string $filePath, string $fileName, int $itemId, string $itemType, string $description = "", $mainImageIndex = null) {
-        $mediaId = $this->insertFileToDb($fileName, $itemId, $itemType, $description);
-
-        if($mainImageIndex !== null && $mediaId) {
-            $this->updateMainImageOfCurrentItem($itemId, $itemType, $mediaId);
-        }
-
-        if(!$mediaId) {
+        $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        if ($extension === '' || !is_dir(NGS()->get('MEDIA_STORE_DIR') ?? '')) {
             return false;
         }
-        $fileNameInfo = pathinfo($fileName);
-
-        $extension = strtolower($fileNameInfo['extension']);
+        $mediaId = $this->insertFileToDb($fileName, $itemId, $itemType, $description);
+        if (!$mediaId) {
+            return false;
+        }
         $type = $this->getTypeByExtension($extension);
         $subFolder = $type === "image" ? "images" : "files";
         $folderToSave = $this->defineFolder($mediaId, $subFolder);
@@ -128,6 +124,10 @@ class MediasManager extends AbstractCmsManager
 
         if($type === "image") {
             $this->createImageThumbnails($newPath, $mediaId, $extension);
+        }
+
+        if ($mainImageIndex !== null) {
+            $this->updateMainImageOfCurrentItem($itemId, $itemType, $mediaId);
         }
 
         return true;
@@ -584,8 +584,8 @@ class MediasManager extends AbstractCmsManager
     }
 
     private function createImageThumbnail($src, $dest, $width, $height) {
-        $type = exif_imagetype($src);
-        if (!$type || !self::IMAGE_HANDLERS[$type]) {
+        $type = (@getimagesize($src))[2] ?? null;
+        if (!isset(self::IMAGE_HANDLERS[$type])) {
             return null;
         }
         $image = call_user_func(self::IMAGE_HANDLERS[$type]['load'], $src);

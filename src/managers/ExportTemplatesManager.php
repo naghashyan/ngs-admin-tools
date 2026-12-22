@@ -118,10 +118,13 @@ class ExportTemplatesManager extends AbstractManager
         $templateDto->setUserId($userId);
         $templateDto->setFields($fields);
 
-        if ($itemId) {
+        if ($itemId !== null && $itemId !== '') {
+            $itemId = filter_var($itemId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($itemId === false) {
+                return null;
+            }
             $templateDto->setId($itemId);
-            $mapper->updateByPK($templateDto);
-            return $itemId;
+            return $mapper->updateOwnedTemplate($templateDto) ? $itemId : null;
         }
 
         $id = $mapper->insertDto($templateDto);

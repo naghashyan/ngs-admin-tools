@@ -28,9 +28,7 @@ use ngs\AdminTools\util\StringUtil;
 
 abstract class AbstractSmartyPlugin
 {
-    private $ngsSmartyTemplater = null;
-    private $translations = null;
-    private $languages = null;
+    private NgsSmartyTemplater $ngsSmartyTemplater;
 
     public final function __construct(NgsSmartyTemplater $ngsSmartyTemplater)
     {
@@ -189,182 +187,74 @@ abstract class AbstractSmartyPlugin
     }
 
 
-    /**
-     * for any type of form input (input, textarea long_text etc) will return its translations as hidden input
-     * @param string $ngsPluginType
-     * @param $params
-     * @return string
-     * @throws \Exception
-     */
+    /** Encode a plain value for HTML text or a quoted HTML attribute. */
+    protected function escapeMarkupValue(mixed $value): string
+    {
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /** Render attributes with dynamic values. Inline event handlers belong in static templates. */
+    protected function renderMarkupAttribute(string $name, mixed $value): string
+    {
+        if (!preg_match('/\A[A-Za-z_:][A-Za-z0-9_:.\-]*\z/', $name) || str_starts_with(strtolower($name), 'on')) {
+            return '';
+        }
+        return ' ' . $name . '="' . $this->escapeMarkupValue($value) . '" ';
+    }
+
+    /** Render translated fields using the same names and hooks as the primary field. */
     protected function getTranslateInputsForField($ngsPluginType, $params)
     {
-
-        $this->translations = $this->getTranslations();
-        $this->languages = LanguageManager::getInstance()->getLanguagesList();
-
-        switch ($ngsPluginType) {
-            case 'ngsText' :
-                return $this->getTranslateInputsForTextField($params);
-            case 'ngsTextarea' :
-                return $this->getTranslateInputsForTextareaField($params);
-            case 'ngsLongText' :
-                return $this->getTranslateInputsForLongTextField($params);
-            default :
-                return '';
-        }
-    }
-
-    /**
-     * @return array|null
-     */
-    private function getTranslations()
-    {
-        $translationManager = TranslationManager::getInstance();
-        $dto = $this->getDtoFromVariables();
-        $translations = $translationManager->getItemsAllTranslations($dto);
-        return $translations;
-    }
-
-
-    /**
-     * translation inputs for ngsText Smarty Plugin
-     * @param $params
-     * @return string
-     */
-    private function getTranslateInputsForTextField($params): string
-    {
-        $inputName = $params['field_name'];
-        $displayName = $params['display_name'];
-        $viewMode = $params['is_view_mode'];
-
-        $res = '';
-        foreach ($this->languages as $languageId => $properties) {
-
-            $valueText = "";
-            $valueAttribute = "";
-
-            if ($this->translations) {
-                if (isset($this->translations[$languageId])) {
-                    $valueText = json_decode($this->translations[$languageId]['value'], true)[$inputName] ?? '';
-                }
-            }
-
-            if ($valueText !== "") {
-                if (!$viewMode) {
-                    $valueAttribute = 'value = "' . $valueText . '"';
-                } else {
-                    $valueAttribute = $valueText;
-                }
-            }
-
-            $inputId = $inputName . '-' . strtolower($properties['name']) . '-translate';
-            $placeholder = $displayName . ' (' . $properties['name'] . ')';
-            $name = 'translations[' . $languageId . '][' . $inputName . ']' . '"';
-
-
-            if (!$viewMode) {
-                $input = '<input type="text" language-id="' . $languageId . '" id="' . $inputId . '" ' . $valueAttribute . 'placeholder="' . $placeholder . '" 
-                                       class="f_translatable-field is_hidden" name="' . $name . '>';
-
-
-            } else {
-                $input = '<span language-id="' . $languageId . '"  class="view-text f_form-item-view-mode f_translatable-field is_hidden">' . $valueAttribute . '</span>';
-            }
-
-            $res .= $input;
+        if (!in_array($ngsPluginType, ['ngsText', 'ngsTextarea', 'ngsLongText'], true)) {
+            return '';
         }
 
-        return $res;
-    }
+        $languages = LanguageManager::getInstance()->getLanguagesList();
+        $translations = TranslationManager::getInstance()->getItemsAllTranslations($this->getDtoFromVariables());
+        $field = $params['field_name'];
+        $label = $params['display_name'] ?? $this->getDisplayName($field);
+        $viewMode = $params['is_view_mode'] ?? false;
+        $isText = $ngsPluginType === 'ngsText';
+        $isRichText = $ngsPluginType === 'ngsLongText';
 
-
-    /**
-     * translation inputs for ngsTextarea and ngsViewTextarea Smarty Plugin
-     * @param $params
-     * @return string
-     */
-    private function getTranslateInputsForTextareaField($params): string
-    {
-        $inputName = $params['field_name'];
-        $displayName = $params['display_name'];
-        $viewMode = $params['is_view_mode'];
-
-        $res = '';
-        foreach ($this->languages as $languageId => $properties) {
-            $valueText = "";
-
-            if ($this->translations) {
-                if (isset($this->translations[$languageId])) {
-                    $valueText = json_decode($this->translations[$languageId]['value'], true)[$inputName] ?? '';
-                }
-            }
-
-            $inputId = $inputName . '-' . strtolower($properties['name']) . '-translate';
-            $placeholder = $displayName . ' (' . $properties['name'] . ')';
-            $name = 'translations[' . $languageId . '][' . $inputName . ']' . '"';
-
-            if (!$viewMode) {
-                $input = '<textarea language-id="' . $languageId . '" id="' . $inputId . '" value="' . $valueText . '" placeholder="' . $placeholder . '" 
-                                       class="f_translatable-field is_hidden" name="' . $name . '>' . $valueText . '</textarea>';
-            } else {
-                $input = '<span language-id="' . $languageId . '"  class="view-textarea f_form-item-view-mode f_translatable-field is_hidden">' . $valueText . '</span>';
-            }
-
-            $res .= $input;
-        }
-
-        return $res;
-    }
-
-
-    /**
-     * translation inputs for ngsLongText Smarty Plugin
-     * @param $params
-     * @return string
-     */
-    private function getTranslateInputsForLongTextField($params): string
-    {
-        $inputName = $params['field_name'];
-        $displayName = $params['display_name'];
         $syncIcon = '';
-
-        if($params['sync_icon_should_be']) {
+        if (!empty($params['sync_icon_should_be'])) {
             $syncIcon .= '<i class="icon-sage-logo-svg syncable-field-icon"><div class="tooltip">Sage field</div></i>';
         }
-        if($params['sync_h2_icon_should_be']) {
+        if (!empty($params['sync_h2_icon_should_be'])) {
             $syncIcon .= '<i class="icon-sage-logo-svg syncable-field-icon"><div class="tooltip">Catalog master field</div></i>';
         }
 
-        $res = '';
+        $html = '';
+        foreach ($languages as $languageId => $language) {
+            $fields = json_decode($translations[$languageId]['value'] ?? '{}', true);
+            $value = $this->escapeMarkupValue($fields[$field] ?? '');
+            $languageAttribute = ' language-id="' . $this->escapeMarkupValue($languageId) . '"';
+            $inputId = $field . '-' . strtolower($language['name']) . '-translate';
+            $placeholder = $label . ' (' . $language['name'] . ')';
+            $name = 'translations[' . $languageId . '][' . $field . ']';
+            $attributes = ' id="' . $this->escapeMarkupValue($inputId) . '"'
+                . ' name="' . $this->escapeMarkupValue($name) . '"'
+                . ' placeholder="' . $this->escapeMarkupValue($placeholder) . '"';
+            $translationClass = 'f_translatable-field is_hidden';
 
-        foreach ($this->languages as $languageId => $properties) {
-            $valueText = "";
-
-            if ($this->translations) {
-                if (isset($this->translations[$languageId])) {
-                    $valueText = json_decode($this->translations[$languageId]['value'], true)[$inputName] ?? '';
-                }
+            if ($isRichText) {
+                $html .= '<div' . $languageAttribute . ' class="' . $translationClass . '">'
+                    . '<label>' . $this->escapeMarkupValue($label) . '</label>' . $syncIcon
+                    . '<textarea class="f_tinymce"' . $attributes . '>' . $value . '</textarea></div>';
+            } elseif ($viewMode) {
+                $viewClass = $isText ? 'view-text' : 'view-textarea';
+                $html .= '<span' . $languageAttribute . ' class="' . $viewClass . ' f_form-item-view-mode '
+                    . $translationClass . '">' . $value . '</span>';
+            } elseif ($isText) {
+                $html .= '<input type="text"' . $languageAttribute . $attributes
+                    . ' class="' . $translationClass . '" value="' . $value . '">';
+            } else {
+                $html .= '<textarea' . $languageAttribute . $attributes
+                    . ' class="' . $translationClass . '">' . $value . '</textarea>';
             }
-
-            $inputId = $inputName . '-' . strtolower($properties['name']) . '-translate';
-            $placeholder = $displayName . ' (' . $properties['name'] . ')';
-            $name = 'translations[' . $languageId . '][' . $inputName . ']' . '"';
-
-            $input = '<div language-id="' . $languageId . '" class="f_translatable-field is_hidden">
-                            <label>' . $displayName . '</label>'.
-                                $syncIcon
-                            .'<textarea id="' . $inputId . '" 
-                                  name="' . $name . '
-                                  class="f_tinymce"
-                                  placeholder="' . $placeholder . '">'
-                                . $valueText . '
-                            </textarea>             
-                      </div>';
-
-            $res .= $input;
         }
 
-        return $res;
+        return $html;
     }
-
 }

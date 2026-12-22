@@ -60,125 +60,86 @@ use ngs\AdminTools\templater\plugins\functions\NgsViewTextareaFunctionSmartyPlug
 class NgsSmartyTemplater extends \ngs\templater\NgsSmartyTemplater
 {
 
-    private $blocksVariables = [];
+    /** @var list<array{blockName: string, variables: array}> */
+    private array $blocksVariables = [];
 
     /**
      * NgsSmartyTemplater constructor.
      * @param bool $isHtml
-     * @throws \SmartyException
+     * @throws \Smarty\Exception
      * @throws \ngs\exceptions\DebugException
      */
     public function __construct(bool $isHtml = true)
     {
         parent::__construct($isHtml);
+        // Smarty 5 requires explicitly registered PHP modifiers.
+        $this->registerPlugin('modifier', 'count', static fn ($value) => is_countable($value) ? count($value) : 0);
+        $this->registerPlugin('modifier', 'in_array', 'in_array');
         $this->registerCmsPlugins();
     }
 
 
-    /**
-     * TODO: MJ: API docs
-     *
-     * @param string $blockName
-     * @param array $variables
-     */
+    /** Push a variable scope for a CMS block. */
     public function addPluginVariables(string $blockName, array $variables)
     {
         $this->blocksVariables[] = ['blockName' => $blockName, 'variables' => $variables];
     }
 
-
-    /**
-     * TODO: MJ: API docs
-     * @param string $blockName
-     * @param array $variables
-     *
-     * @return bool
-     */
-    public function updatePluginVariables(string $blockName, array $variables) {
-        foreach($this->blocksVariables as $key => $blocksVariables) {
-            if($blocksVariables['blockName'] === $blockName) {
-                $blocksVariables['variables'] = $variables;
-                $this->blocksVariables[$key] = $blocksVariables;
-
-                return true;
-            }
+    /** Update the innermost active scope for a named block. */
+    public function updatePluginVariables(string $blockName, array $variables)
+    {
+        $index = $this->findPluginScope($blockName);
+        if ($index === null) {
+            return false;
         }
-
-        return false;
+        $this->blocksVariables[$index]['variables'] = $variables;
+        return true;
     }
 
-
-    /**
-     * TODO: MJ: API docs
-     * @param string $blockName
-     */
+    /** Remove the innermost scope without changing its parent. */
     public function deletePluginVariables(string $blockName)
     {
-        $newVariables = [];
-        foreach($this->blocksVariables as $blocksVariables) {
-            if($blocksVariables['blockName'] === $blockName) {
-                return;
-            }
-
-            $newVariables[] = $blocksVariables;
+        $index = $this->findPluginScope($blockName);
+        if ($index !== null) {
+            array_splice($this->blocksVariables, $index, 1);
         }
-
-        $this->blocksVariables = $newVariables;
     }
 
-
-    /**
-     * TODO: MJ: API docs
-     * @param $blockName
-     * @return array
-     */
+    /** @return array|null The innermost scope, when active. */
     public function getPluginVariables(string $blockName)
     {
-        foreach ($this->blocksVariables as $blocksVariables) {
-            if($blocksVariables['blockName'] === $blockName) {
-                return $blocksVariables['variables'];
+        $index = $this->findPluginScope($blockName);
+        return $index === null ? null : $this->blocksVariables[$index]['variables'];
+    }
+
+    /** Merge active scopes so child values override parent values. */
+    public function getVariables()
+    {
+        $variables = [];
+        foreach ($this->blocksVariables as $scope) {
+            $variables = array_merge($variables, $scope['variables']);
+        }
+        return $variables;
+    }
+
+    private function findPluginScope(string $blockName): ?int
+    {
+        for ($index = count($this->blocksVariables) - 1; $index >= 0; $index--) {
+            if ($this->blocksVariables[$index]['blockName'] === $blockName) {
+                return $index;
             }
         }
-
         return null;
     }
 
-    /**
-     * TODO: MJ: API docs
-     * @return array
-     */
-    public function getVariables()
+    /** Register a CMS plugin with Smarty. */
+    public function registerNgsPlugin($className)
     {
-        $result = [];
-
-        foreach ($this->blocksVariables as $blocksVariables) {
-            $result = array_merge($result, $blocksVariables['variables']);
+        if (!is_subclass_of($className, AbstractSmartyPlugin::class)) {
+            throw new \InvalidArgumentException('Expected an Admin Tools Smarty plugin class');
         }
-
-        return $result;
-    }
-
-
-    /**
-     * TODO: MJ: API docs
-     * @param $className
-     */
-    public function registerNgsPlugin($className) {
-        try {
-            /** @var AbstractSmartyPlugin $pluginItem */
-            $pluginItem = new $className($this);
-
-            if(!$pluginItem instanceof AbstractSmartyPlugin) {
-                //TODO: MJ: use die function
-                var_dump('wrong plugin class ' . $className);exit;
-            }
-
-            $this->registerPlugin($pluginItem->getType(), $pluginItem->getPluginName(), [$pluginItem, 'handler']);
-        }
-        catch(\Exception $exc) {
-            //TODO: MJ: use die
-            var_dump($exc->getMessage());exit;
-        }
+        $plugin = new $className($this);
+        $this->registerPlugin($plugin->getType(), $plugin->getPluginName(), [$plugin, 'handler']);
     }
 
 

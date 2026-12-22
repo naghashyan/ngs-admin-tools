@@ -15,12 +15,9 @@ namespace ngs\AdminTools\actions;
 
 
 use ngs\AdminTools\dal\binparams\NgsCmsParamsBin;
-use ngs\AdminTools\util\BulkActionTrait;
 
 abstract class AbstractCmsBulkDeleteAction extends CmsBulkAction
 {
-   use BulkActionTrait;
-
     /**
      * @throws \ngs\exceptions\DebugException
      */
@@ -34,7 +31,9 @@ abstract class AbstractCmsBulkDeleteAction extends CmsBulkAction
 
         $this->initializeVisibleFieldsMethods($itemDto);
         $paramsBin = $this->getNgsListBinParams();
-        $paramsBin = $this->modifySystemsNgsListBinParams($paramsBin);
+        if ($paramsBin !== null) {
+            $paramsBin = $this->modifySystemsNgsListBinParams($paramsBin);
+        }
 
         $this->getLogger()->info('bulk delete action started', (array)$paramsBin);
         $deleteResult = false;

@@ -15,6 +15,7 @@ namespace ngs\AdminTools\dal\binparams;
 
 use ngs\AdminTools\dal\dto\AbstractCmsDto;
 use ngs\exceptions\DebugException;
+use ngs\AdminTools\util\Sql;
 
 class NgsCmsParamsBin
 {
@@ -66,7 +67,8 @@ class NgsCmsParamsBin
      */
     public function setOrderBy($orderBy)
     {
-        $this->orderBy = $orderBy;
+        $direction = is_string($orderBy) ? strtoupper($orderBy) : '';
+        $this->orderBy = $direction === 'ASC' ? 'ASC' : 'DESC';
     }
 
     /**
@@ -83,7 +85,10 @@ class NgsCmsParamsBin
      */
     public function setSortBy($sortBy)
     {
-        $this->sortBy = $sortBy;
+        // SQL identifiers cannot be bound as parameters. Accept column and table.column.
+        $this->sortBy = Sql::isIdentifier($sortBy)
+            ? $sortBy
+            : 'id';
     }
 
     /**
@@ -377,7 +382,7 @@ class NgsCmsParamsBin
             $params = [];
             $condition = $this->getWhereConditionFromFilter(null, null, $params);
             return [
-                'condition' => 'WHERE ' . $condition,
+                'condition' => $condition === '' ? '' : 'WHERE ' . $condition,
                 'params' => $params
             ];
         }
@@ -399,41 +404,32 @@ class NgsCmsParamsBin
                 if ($key > 0) {
                     $whereConditionGeoupOperator = '';
                 }
-                $_value = $queryData['value'];
-                if (is_string($_value) && !in_array($queryData['comparison'], ['in', 'not_in', 'is null', 'is not null'])) {
-                    $params[] = $_value;
-                    $_value = ' ? ';
-                }
-                else if(is_string($_value) && in_array($queryData['comparison'], ['is null', 'is not null'])) {
-                    $_value = "";
-                    $queryData['comparison'] = strtoupper($queryData['comparison']);
-                }
-                else if(is_string($_value) && in_array($queryData['comparison'], ['in', 'not_in'])) {
-                    $listParams = $_value;
-                    $listParams = str_replace('(', '', $listParams);
-                    $listParams = str_replace(')', '', $listParams);
-                    $listParams = explode(",", $listParams);
-                    $listParamsToInsert = [];
-                    foreach($listParams as $listParam) {
-                        $params[] = $listParam;
-                        $listParamsToInsert[] = '?';
+                $value = $queryData['value'];
+                $comparison = $queryData['comparison'];
+                if ($comparison === 'is null' || $comparison === 'is not null') {
+                    $condition = strtoupper($comparison);
+                } elseif ($comparison === 'in' || $comparison === 'not_in') {
+                    $list = trim($value);
+                    if (str_starts_with($list, '(') && str_ends_with($list, ')')) {
+                        $list = substr($list, 1, -1);
                     }
-                    $_value = '(' . implode(",", $listParamsToInsert) . ')';
+                    $values = trim($list) === '' ? [] : array_map('trim', explode(',', $list));
+                    $condition = ($comparison === 'in' ? 'IN' : 'NOT IN') . ' (' . Sql::bindList($values, $params) . ')';
+                } else {
+                    $condition = match ($comparison) {
+                        'begins_width' => 'LIKE',
+                        'ends_width' => 'LIKE',
+                        'not_like' => 'NOT LIKE',
+                        default => strtoupper($comparison),
+                    };
+                    $params[] = match ($comparison) {
+                        'begins_width' => $value . '%',
+                        'ends_width' => '%' . $value,
+                        default => $value,
+                    };
+                    $condition .= ' ?';
                 }
-                else {
-                    $params[] = $_value;
-                    $_value = ' ? ';
-                }
-                $compresion = $queryData['comparison'];
-                if($compresion === 'in') {
-                    $compresion = "IN";
-                }
-                else if($compresion === 'not_in') {
-                    $compresion = "NOT IN";
-                } else if ($compresion === 'not_like') {
-                    $compresion = ' NOT LIKE';
-                }
-                $whereConditionSql .= $operator . $whereConditionGeoupOperator . $queryData['field'] . ' ' . $compresion . $_value;
+                $whereConditionSql .= $operator . $whereConditionGeoupOperator . $queryData['field'] . ' ' . $condition;
                 $operator = ' ' . $queryData['operator'] . ' ';
             }
 
@@ -467,7 +463,7 @@ class NgsCmsParamsBin
             throw new DebugException('please use and, or, not Operators');
         }
         if (!isset($this->defaultComparisons[strtolower($comparison)])) {
-            throw new DebugException('please use ' . implode(',', arrayk_keys($this->defaultComparisons)) . ' Comparisons');
+            throw new DebugException('please use ' . implode(',', array_keys($this->defaultComparisons)) . ' Comparisons');
         }
         if (!isset($fieldArr['dto']) || !isset($fieldArr['field'])) {
             throw new DebugException('please correct fieldArr');
@@ -475,7 +471,11 @@ class NgsCmsParamsBin
         if (!$fieldArr['dto']->isExistField($fieldArr['field'])) {
             throw new DebugException($fieldArr['field'] . ' fieald not exist in dto');
         }
-        $field = '`' . $fieldArr['dto']->getTableName() . '`.' . '`' . $fieldArr['field'] . '`';
+        $table = trim(Sql::identifier($fieldArr['dto']->getTableName(), false), '`');
+        $column = trim(Sql::identifier($fieldArr['field'], false), '`');
+        $field = '`' . $table . '`.`' . $column . '`';
+        $comparison = strtolower($comparison);
+        $operator = strtolower($operator);
         $this->whereCondition[$group][] = ['field' => $field, 'value' => $value, 'operator' => $operator, 'comparison' => $comparison];
     }
 
@@ -493,9 +493,11 @@ class NgsCmsParamsBin
     public function setWhereAndCondition(array $fieldArr, $value, $comparison = '=', string $group = '00'): void
     {
         if ($this->getVersion() == 2) {
-            if (!isset($this->filterData['filter']['and'])) {
-                $this->filterData['filter']['and'] = [];
+            $filter = $this->filterData['filter'] ?? [];
+            if (array_is_list($filter)) {
+                $this->filterData['filter'] = ['and' => $filter];
             }
+            $this->filterData['filter']['and'] ??= [];
             $comparison = $comparison === '=' ? 'equal' : 'not_equal';
             $this->filterData['filter']['and'][] = [
                 'fieldName' => $fieldArr['field'],
@@ -523,85 +525,96 @@ class NgsCmsParamsBin
 
     public function getWhereConditionFromFilter($filter, $operator, array &$params)
     {
-        $search = null;
-
-        if (!$filter) {
-            $filter = isset($this->filterData['filter']) ? $this->filterData['filter'] : null;
-            $search = isset($this->filterData['search']) && $this->filterData['search'] ? $this->filterData['search'] : null;
-        }
-        $tableName = $this->filterData['table'];
-        $result = '';
-        $searchResult = $this->getSearchCondition($search, $params);
-        /** @var AbstractCmsDto $dto */
-        $dto = $this->filterData['dto'] ?? null;
-        $mapArray = [];
-        if($dto) {
-            $mapArray = $dto->getCmsMapArray();
+        $parts = [];
+        if ($filter === null) {
+            $filter = $this->filterData['filter'] ?? [];
+            $search = $this->getSearchCondition($this->filterData['search'] ?? null, $params);
+            if ($search !== '') {
+                $parts[] = $search;
+            }
         }
 
-        if (!$filter) {
-            return $searchResult;
+        $condition = $this->compileFilter($filter, strtolower($operator ?? 'and'), $params);
+        if ($condition !== '') {
+            $parts[] = $condition;
         }
+        return implode(' AND ', $parts);
+    }
 
-        if (isset($filter['or'])) {
-            $result = ' ( ' . $this->getWhereConditionFromFilter($filter['or'], 'or', $params) . ' ) ';
-        } else if (isset($filter['and'])) {
-            $result = ' ( ' . $this->getWhereConditionFromFilter($filter['and'], 'and', $params) . ' ) ';
-        } else if ($filter) {
-            $delim = '';
-
-            foreach ($filter as $filterItem) {
-                if (isset($filterItem['or'])) {
-                    $result .= $delim . $this->getWhereConditionFromFilter($filterItem, 'or', $params);
-                    $delim = ' ' . $operator . ' ';
-                } else if (isset($filterItem['and'])) {
-                    $result .= $delim . $this->getWhereConditionFromFilter($filterItem, 'and', $params);
-                    $delim = ' ' . $operator . ' ';
-                } else {
-                    if ($result) {
-                         $result .= ' ' . $operator . ' ';
-                    }
-                    $localTableName = isset($filterItem['tableName']) ? $filterItem['tableName'] : $tableName;
-                    if($mapArray && isset($mapArray[$filterItem['fieldName']]['from_other_table']) && $mapArray[$filterItem['fieldName']]['from_other_table']) {
-                        $fieldNameWithTable = $filterItem['fieldName'];
-                    }
-                    else {
-                        $fieldNameWithTable = strpos($filterItem['fieldName'], '.') === false ? $localTableName . '.' . $filterItem['fieldName'] : $filterItem['fieldName'];
-                    }
-
-                    $filterItem['fieldName'] = $fieldNameWithTable;
-                    $result .= $this->getFieldName($filterItem);
-
-
-                    if ($filterItem['conditionType'] == 'number') {
-                        $result .= $this->getConditionAndSearchValueForNumberField($this->getFieldName($filterItem), $filterItem, $params);
-                    } else {
-                        $condition = $this->getConditionByType($filterItem);
-                        if ($filterItem['conditionType'] === 'select' && isset($filterItem['searchValue']) &&
-                            ($filterItem['searchValue'] === 'is_null' || $filterItem['searchValue'] === 'is_not_null')) {
-                            $result .= $condition;
-                        } else {
-                            $searchValue = $this->getSearchValueByType($filterItem, $params);
-                            $result .= $condition . $searchValue;
-                        }
+    /** Preserve nested boolean groups, including constraints added by bulk actions. */
+    private function compileFilter(array $filter, string $operator, array &$params): string
+    {
+        if (!in_array($operator, ['and', 'or'], true)) {
+            throw new \InvalidArgumentException('Invalid filter operator');
+        }
+        $parts = [];
+        if (array_key_exists('and', $filter) || array_key_exists('or', $filter)) {
+            if (array_diff_key($filter, ['and' => true, 'or' => true]) !== []) {
+                throw new \InvalidArgumentException('Invalid filter group');
+            }
+            foreach (['or', 'and'] as $group) {
+                if (array_key_exists($group, $filter)) {
+                    $condition = $this->compileFilter($filter[$group], $group, $params);
+                    if ($condition !== '') {
+                        $parts[] = $condition;
                     }
                 }
             }
-        }
-        $finalCondition = '';
-        if ($searchResult) {
-            $finalCondition = $searchResult;
-        }
-
-        if ($result) {
-            if ($finalCondition) {
-                $finalCondition .= ' AND (' . $result . ')';
-            } else {
-                $finalCondition = $result;
+            $operator = 'and';
+        } else {
+            if (!array_is_list($filter)) {
+                throw new \InvalidArgumentException('Invalid filter list');
+            }
+            foreach ($filter as $item) {
+                if (!is_array($item)) {
+                    throw new \InvalidArgumentException('Invalid filter item');
+                }
+                if (array_key_exists('or', $item) || array_key_exists('and', $item)) {
+                    $condition = $this->compileFilter($item, $operator, $params);
+                    if ($condition !== '') {
+                        $parts[] = $condition;
+                    }
+                } else {
+                    $parts[] = $this->compileFilterItem($item, $params);
+                }
             }
         }
+        return $parts ? '(' . implode(' ' . strtoupper($operator) . ' ', $parts) . ')' : '';
+    }
 
-        return $finalCondition;
+    private function compileFilterItem(array $item, array &$params): string
+    {
+        $field = Sql::identifier($item['fieldName'] ?? null);
+        $map = ($this->filterData['dto'] ?? null)?->getCmsMapArray() ?? [];
+
+        // The caller supplies the base table. A per-item table, when present, is an identifier.
+        if (array_key_exists('tableName', $item)) {
+            Sql::identifier($item['tableName'], false);
+        }
+        if (!str_contains($field, '.') && empty($map[$field]['from_other_table'])) {
+            $table = $item['tableName'] ?? $this->filterData['table'] ?? null;
+            if ($table !== null && $table !== '') {
+                $field = Sql::identifier($table, false) . '.' . $field;
+            }
+        }
+        $item['fieldName'] = $field;
+        $type = $item['conditionType'] ?? null;
+        $value = $item['searchValue'] ?? null;
+        if ($type === 'number') {
+            $suffix = $this->getConditionAndSearchValueForNumberField($field, $item, $params);
+            return '(' . $field . $suffix . ')';
+        }
+
+        $condition = $this->getConditionByType($item);
+        if ($condition === null) {
+            throw new \InvalidArgumentException('Invalid filter comparison');
+        }
+        $expression = $this->getFieldName($item) . $condition;
+        if ($type === 'select' && in_array($value, ['is_null', 'is_not_null'], true)) {
+            return $expression;
+        }
+
+        return $expression . $this->getSearchValueByType($item, $params);
     }
 
 
@@ -614,15 +627,27 @@ class NgsCmsParamsBin
      */
     private function getConditionAndSearchValueForNumberField(string $fieldName, $filterItem, array &$params)
     {
-        switch ($filterItem['conditionValue']) {
+        $value = $filterItem['searchValue'] ?? null;
+        if (!is_numeric($value) || !is_finite((float) $value)) {
+            throw new \InvalidArgumentException('Invalid numeric filter value');
+        }
+        switch ($filterItem['conditionValue'] ?? null) {
             case 'equal' :
-                if(strpos($filterItem['fieldName'], 'id') !== false) {
+                if (preg_match('/(?:^|[._])`?id`?$/i', $fieldName)) {
                     $params[] = $filterItem['searchValue'];
                     return ' = ? ';
                 }
                 $params[] = $filterItem['searchValue'] - self::$epsilion;
                 $params[] = $filterItem['searchValue'] + self::$epsilion;
                 return ' > ? AND ' . $fieldName . ' < ? ';
+            case 'not_equal':
+                if (preg_match('/(?:^|[._])`?id`?$/i', $fieldName)) {
+                    $params[] = $value;
+                    return ' != ?';
+                }
+                $params[] = $value - self::$epsilion;
+                $params[] = $value + self::$epsilion;
+                return ' <= ? OR ' . $fieldName . ' >= ?';
             case 'greater' :
                 $params[] = $filterItem['searchValue'];
                 return ' - ' . self::$epsilion . ' > ? ';
@@ -639,6 +664,8 @@ class NgsCmsParamsBin
                 $params[] = $filterItem['searchValue'] - self::$epsilion;
                 $params[] = $filterItem['searchValue'] + self::$epsilion;
                 return ' + ' . self::$epsilion . ' < ? OR (' . $fieldName . ' > ? AND ' . $fieldName . ' < ? ) ';
+            default:
+                throw new \InvalidArgumentException('Invalid numeric comparison');
         }
     }
 
@@ -653,15 +680,19 @@ class NgsCmsParamsBin
     private function getSearchCondition($search, array &$params)
     {
         $searchResult = '';
-        if ($search && $search['searchableFields'] && $search['searchKeys']) {
+        if (!empty($search['searchableFields']) && !empty($search['searchKeys'])) {
             $searchResult .= '(';
             $searchDelim = '';
             foreach ($search['searchKeys'] as $searchKey) {
                 foreach ($search['searchableFields'] as $searchableField) {
                     $searchResult .= $searchDelim;
-                    //TODO: fix injection
-                    $searchResult .= $searchableField . ' LIKE ? ';
-                    $params[] = "%". $searchKey . "%";
+                    $field = is_array($searchableField) ? ($searchableField['field'] ?? null) : $searchableField;
+                    $fullMatch = is_array($searchableField) && !empty($searchableField['fullMatch']);
+                    if (!is_scalar($searchKey)) {
+                        throw new \InvalidArgumentException('Invalid search value');
+                    }
+                    $searchResult .= Sql::identifier($field) . ($fullMatch ? ' = ? ' : ' LIKE ? ');
+                    $params[] = $fullMatch ? $searchKey : '%' . $searchKey . '%';
                     if (!$searchDelim) {
                         $searchDelim = ' OR ';
                     }
@@ -681,7 +712,7 @@ class NgsCmsParamsBin
      */
     private function getFieldName($filterItem)
     {
-        if ($filterItem['conditionType'] == 'date' && $filterItem['conditionValue'] === 'equal') {
+        if ($filterItem['conditionType'] === 'date' && ($filterItem['conditionValue'] ?? null) === 'equal') {
             return "SUBSTRING(" . $filterItem['fieldName'] . ", 1, 10)"; //only date part
         }
         return $filterItem['fieldName'];
@@ -695,52 +726,47 @@ class NgsCmsParamsBin
     private function getConditionByType($filterItem)
     {
         $condition = null;
-        if ($filterItem['conditionType'] === 'select' && isset($filterItem['conditionValue']) && $filterItem['conditionValue'] === 'not_equal') {
-            if ($filterItem['searchValue'] === 'is_null') {
-                $filterItem['searchValue'] === 'is_not_null';
-            } else if ($filterItem['searchValue'] === 'is_not_null') {
-                $filterItem['searchValue'] === 'is_null';
-            }
+        $type = $filterItem['conditionType'] ?? null;
+        $comparison = $filterItem['conditionValue'] ?? null;
+        $value = $filterItem['searchValue'] ?? null;
+        if ($type === 'select' && in_array($value, ['is_null', 'is_not_null'], true)) {
+            $isNull = ($value === 'is_null') !== ($comparison === 'not_equal');
+            return $isNull ? ' IS NULL' : ' IS NOT NULL';
         }
-        if ($filterItem['conditionType'] === 'select' && isset($filterItem['searchValue']) && $filterItem['searchValue'] === 'is_null') {
-            return ' IS NULL';
-        } else if ($filterItem['conditionType'] === 'select' && isset($filterItem['searchValue']) && $filterItem['searchValue'] === 'is_not_null') {
-            return ' IS NOT NULL';
-        }
-        if ($filterItem['conditionType'] == 'text') {
-            if ($filterItem['conditionValue'] === 'equal') {
+        if ($type == 'text') {
+            if ($comparison === 'equal') {
                 $condition = ' =';
-            } else if ($filterItem['conditionValue'] === 'not_equal') {
+            } else if ($comparison === 'not_equal') {
                 $condition = ' !=';
-            } else if ($filterItem['conditionValue'] === 'like' ||  $filterItem['conditionValue'] === 'begins_width' || $filterItem['conditionValue'] === 'ends_width' ) {
+            } else if ($comparison === 'like' ||  $comparison === 'begins_width' || $comparison === 'ends_width' ) {
                 $condition = ' LIKE';
-            } else if ($filterItem['conditionValue'] === 'not_like') {
+            } else if ($comparison === 'not_like') {
                 $condition = ' NOT LIKE';
             }
-        } else if ($filterItem['conditionType'] == 'date') {
-            if ($filterItem['conditionValue'] === 'equal') {
+        } else if ($type == 'date') {
+            if ($comparison === 'equal') {
                 $condition = ' =';
-            } else if ($filterItem['conditionValue'] === 'not_equal') {
+            } else if ($comparison === 'not_equal') {
                 $condition = ' !=';
-            } else if ($filterItem['conditionValue'] === 'greater') {
+            } else if ($comparison === 'greater') {
                 $condition = ' >';
-            } else if ($filterItem['conditionValue'] === 'greater_or_equal') {
+            } else if ($comparison === 'greater_or_equal') {
                 $condition = ' >=';
-            } else if ($filterItem['conditionValue'] === 'less') {
+            } else if ($comparison === 'less') {
                 $condition = ' <';
-            } else if ($filterItem['conditionValue'] === 'less_or_equal') {
+            } else if ($comparison === 'less_or_equal') {
                 $condition = ' <=';
             }
-        } else if ($filterItem['conditionType'] === 'checkbox' || $filterItem['conditionType'] === 'select') {
-            if (!isset($filterItem['conditionValue']) || $filterItem['conditionValue'] === 'equal') {
+        } else if ($type === 'checkbox' || $type === 'select') {
+            if ($comparison === null || $comparison === 'equal') {
                 $condition = ' =';
             } else {
                 $condition = ' !=';
             }
 
-        } else if ($filterItem['conditionType'] === 'in') {
+        } else if ($type === 'in') {
             $condition = ' IN';
-        } else if ($filterItem['conditionType'] === 'not_in') {
+        } else if ($type === 'not_in') {
             $condition = ' NOT IN';
         }
 
@@ -756,30 +782,14 @@ class NgsCmsParamsBin
      */
     private function getSearchValueByType($filterItem, array &$params)
     {
-        if ($filterItem['conditionType'] === 'checkbox') {
-            return ' ' . $filterItem['searchValue'] . ' ';
-        } else if ($filterItem['conditionType'] === 'in' || $filterItem['conditionType'] === 'not_in') {
-            if (is_array($filterItem['searchValue'])) {
-                $values = [];
-                foreach ($filterItem['searchValue'] as $filerSearchValue) {
-                    $params[] = $filerSearchValue;
-                    if (!is_numeric($filerSearchValue)) {
-                        $values[] = '"?"';
-                    }
-                    else {
-                        $values[] = '?';
-                    }
-                }
-                return ' (' . implode(',', $values) . ') ';
-            }
-            else {
-                $params[] = $filterItem['searchValue'];
-                return ' ? ';
-            }
-
+        $searchValue = $filterItem['searchValue'] ?? null;
+        if (in_array($filterItem['conditionType'], ['in', 'not_in'], true)) {
+            $values = is_array($searchValue) ? $searchValue : [$searchValue];
+            return ' (' . Sql::bindList($values, $params) . ')';
         }
-
-        $searchValue = $filterItem['searchValue'];
+        if (!is_scalar($searchValue)) {
+            throw new \InvalidArgumentException('Invalid filter value');
+        }
 
         if (isset($filterItem['conditionValue']) && ($filterItem['conditionValue'] === 'like' || $filterItem['conditionValue'] === 'not_like')) {
             $params[] = "%" . $searchValue . "%";

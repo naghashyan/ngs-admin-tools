@@ -49,10 +49,10 @@ class NgsAddButtonFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     protected function getFunctionTemplate(array $params): string
     {
 
-        return '<a class="button basic primary with-icon f_addItemBtn addItemBtn' . $params['specific_class'] . '" href="javascript:void(0);"
-                   title="ADD NEW ' . strtoupper($params['name']) . '">
+        return '<a class="button basic primary with-icon f_addItemBtn addItemBtn' . $this->escapeMarkupValue($params['specific_class']) . '" href="javascript:void(0);"
+                   title="ADD NEW ' . $this->escapeMarkupValue(strtoupper($params['name'])) . '">
                     <i class="icon-svg179 left-icon"></i>
-                    <span>' .  strtoupper($params['name']) . '</span>
+                    <span>' .  $this->escapeMarkupValue(strtoupper($params['name'])) . '</span>
                 </a>';
     }
 

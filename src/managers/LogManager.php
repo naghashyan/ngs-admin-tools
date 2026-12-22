@@ -74,7 +74,7 @@ class LogManager extends AbstractCmsManager {
      * @param int $itemId
      *
      */
-    public function addLog(int $userId, string $action, string $data, string $tableName, bool $success, int $itemId = null, string $errorText = null) {
+    public function addLog(int $userId, string $action, string $data, string $tableName, bool $success, ?int $itemId = null, ?string $errorText = null) {
         $mapper = $this->getMapper();
         $dto = $mapper->createDto();
         $dto->setUserId($userId);

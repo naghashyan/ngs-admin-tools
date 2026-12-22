@@ -545,18 +545,14 @@ export default class AbstractCmsListLoad extends AbstractLoad {
 
     childDtosChangeHandler(changedDtos) {
         this.args().childLoads.itemDtos = changedDtos;
-        let table = document.querySelectorAll('#' + this.getContainer() + ' .f_cms-table-container');
-        table[0].innerHTML = "";
-
-        let customerContactTemplate = document.querySelector('#' + this.getContainer() + ' .f_listItemTemplate').innerHTML;
-        for (let i = 0; i < changedDtos.length; i++) {
-            let object = changedDtos[i];
-            object.item_index = i;
-            let contactRow = this.renderTemplate(customerContactTemplate, object);
-            table[0].appendChild(contactRow);
-        }
-
-
+        const container = document.getElementById(this.getContainer());
+        const table = container.querySelector('.f_cms-table-container');
+        const template = container.querySelector('.f_listItemTemplate').innerHTML;
+        const rows = changedDtos.map((dto, index) => {
+            dto.item_index = index;
+            return NGS.toNode(StringUtility.interpolateTextTemplate(template, dto));
+        });
+        table.replaceChildren(...rows);
     }
 
     childAddLoad(params) {

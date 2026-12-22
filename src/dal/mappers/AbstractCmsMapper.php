@@ -16,6 +16,7 @@
 namespace ngs\AdminTools\dal\mappers;
 
 use Monolog\Logger;
+use ngs\AdminTools\util\Sql;
 use ngs\AdminTools\dal\binparams\NgsCmsParamsBin;
 use ngs\AdminTools\dal\dto\AbstractCmsDto;
 use ngs\AdminTools\dal\dto\NgsRuleDto;
@@ -117,24 +118,20 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
         if (!$ids) {
             return true;
         }
-        if(!is_numeric($ids[0])) {
-            $idsQuery = '"' . implode('", "', $ids) . '"';
-        }
-        else {
-            $idsQuery = implode(",", $ids);
-        }
+        $params = [];
+        $idsQuery = Sql::bindList($ids, $params);
 
         $query = $this->DELETE_ITEMS_BY_IDS;
         if($this->doSoftDelete()) {
             $sqlQuery = sprintf($this->DELETE_DRAFT_ITEMS_BY_IDS, $this->getTableName(), $idsQuery);
-            $res = $this->executeUpdate($sqlQuery, []);
+            $res = $this->executeUpdate($sqlQuery, $params);
             if (!is_numeric($res)) {
                 return false;
             }
             $query = $this->SOFT_DELETE_ITEMS_BY_IDS;
         }
         $sqlQuery = sprintf($query, $this->getTableName(), $idsQuery);
-        $res = $this->executeUpdate($sqlQuery, []);
+        $res = $this->executeUpdate($sqlQuery, $params);
         if (is_numeric($res)) {
             return true;
         }
@@ -198,17 +195,9 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
 
         $orderBySql = $paramsBin->getOrderBy();
         $cmsMapArray = $this->createDto()->getCmsMapArray();
-        if(strpos($paramsBin->getSortBy(), '.') === false) {
-            if($cmsMapArray && $cmsMapArray[$paramsBin->getSortBy()] && isset($cmsMapArray[$paramsBin->getSortBy()]['from_other_table'])
-                && $cmsMapArray[$paramsBin->getSortBy()]['from_other_table']) {
-                $sortBySql = $paramsBin->getSortBy();
-            }
-            else {
-                $sortBySql = $this->getTableName() . '.' . $paramsBin->getSortBy();
-            }
-        }
-        else {
-            $sortBySql = trim($paramsBin->getSortBy(), '.');
+        $sortBySql = $paramsBin->getSortBy();
+        if (!str_contains($sortBySql, '.') && empty($cmsMapArray[$sortBySql]['from_other_table'])) {
+            $sortBySql = $this->getTableName() . '.' . $sortBySql;
         }
 
         //todo: modify group by
@@ -270,8 +259,9 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
     private $GET_LIST_BY_FIELD_EXPECT_ID = 'SELECT * FROM %s WHERE `%s` = :fieldValue AND id != :itemId';
     private $GET_LIST_BY_COMPANY_AND_FIELD_EXPECT_ID = 'SELECT * FROM %s WHERE `%s` = :fieldValue AND id != :itemId AND company_id = :companyId';
 
-    public function getListByField($fieldName, $fieldValue, int $expectId = null, int $companyId = null)
+    public function getListByField($fieldName, $fieldValue, ?int $expectId = null, ?int $companyId = null)
     {
+        $fieldName = trim(Sql::identifier($fieldName, false), '`');
         $params = [
             'fieldValue' => $fieldValue
         ];
@@ -316,15 +306,13 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
     {
         try {
             $whereConditionResult = $this->getWhereCondition($paramsBin);
+            if (trim($whereConditionResult['condition']) === '') {
+                return false;
+            }
             $query = $this->DELETE_BY_PARAMS;
             if($this->doSoftDelete()) {
                 $deleteDraftCondition = $whereConditionResult['condition'];
-                if(!trim($deleteDraftCondition)) {
-                    $deleteDraftCondition = 'WHERE status = "draft"';
-                }
-                else {
-                    $deleteDraftCondition .= ' AND status = "draft"';
-                }
+                $deleteDraftCondition = 'WHERE (' . substr(ltrim($deleteDraftCondition), strlen('WHERE ')) . ') AND `status` = "draft"';
                 $sqlQuery = sprintf($this->DELETE_BY_PARAMS, $this->getTableName(), $deleteDraftCondition);
                 $res = $this->executeUpdate($sqlQuery, $whereConditionResult['params']);
                 if (!is_numeric($res)) {
@@ -360,36 +348,38 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
     public function deleteByField($fieldName, $fieldValue, ?array $expectIds = [])
     {
         try {
+            $fieldName = trim(Sql::identifier($fieldName, false), '`');
+            $params = ['fieldValue' => $fieldValue];
             if(!$expectIds) {
                 $query = $this->DELETE_BY_FIELD;
                 if($this->doSoftDelete()) {
                     $sqlQuery = sprintf($this->DELETE_DRAFT_BY_FIELD, $this->getTableName(), $fieldName);
-                    $res = $this->executeUpdate($sqlQuery, ['fieldValue' => $fieldValue]);
+                    $res = $this->executeUpdate($sqlQuery, $params);
                     if (!is_numeric($res)) {
                         return false;
                     }
                     $query = $this->SOFT_DELETE_BY_FIELD;
                 }
                 $sqlQuery = sprintf($query, $this->getTableName(), $fieldName);
-                $res = $this->executeUpdate($sqlQuery, ['fieldValue' => $fieldValue]);
+                $res = $this->executeUpdate($sqlQuery, $params);
                 if (is_numeric($res)) {
                     return true;
                 }
             }
             else {
-                $notInCondition = '(' . implode(",", $expectIds) . ')';
+                $notInCondition = '(' . Sql::bindList($expectIds, $params, 'excludedId') . ')';
                 $tableName = $this->getTableName();
                 $query = $this->DELETE_BY_FIELD_EXPECT_IDS;
                 if($this->doSoftDelete()) {
                     $sqlQuery = sprintf($this->DELETE_DRAFT_BY_FIELD_EXPECT_IDS, $tableName, $fieldName, $tableName, $notInCondition);
-                    $res = $this->executeUpdate($sqlQuery, ['fieldValue' => $fieldValue]);
+                    $res = $this->executeUpdate($sqlQuery, $params);
                     if (!is_numeric($res)) {
                         return false;
                     }
                     $query = $this->SOFT_DELETE_BY_FIELD_EXPECT_IDS;
                 }
                 $sqlQuery = sprintf($query, $tableName, $fieldName, $tableName, $notInCondition);
-                $res = $this->executeUpdate($sqlQuery, ['fieldValue' => $fieldValue]);
+                $res = $this->executeUpdate($sqlQuery, $params);
                 if (is_numeric($res)) {
                     return true;
                 }
@@ -443,9 +433,10 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
         if(!$itemIds) {
             return [];
         }
-        $inCondition = implode("," , $itemIds);
+        $params = [];
+        $inCondition = Sql::bindList($itemIds, $params);
         $sqlQuery = sprintf($this->GET_ITEMS_BY_IDS, $this->getTableName(), $inCondition);
-        return $this->fetchRows($sqlQuery);
+        return $this->fetchRows($sqlQuery, $params);
     }
 
 
@@ -576,8 +567,8 @@ abstract class AbstractCmsMapper extends AbstractMysqlMapper
      */
     public function getRelatedEntity($id, $searchField, $tableName)
     {
-        $query = 'SELECT * FROM %s WHERE `' . $searchField . '` = :id';
-        $query = sprintf($query, $tableName);
+        $query = sprintf('SELECT * FROM %s WHERE `%s` = :id',
+            Sql::identifier($tableName), trim(Sql::identifier($searchField, false), '`'));
         return $this->fetchRows($query, ['id' => $id]);
     }
 

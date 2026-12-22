@@ -46,7 +46,7 @@ class NgsViewTextareaFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         if($isTranslatable){
             $paramsForTranslations = [
                 'field_name' => $params['name'],
-                'display_name' => $params['display_name'],
+                'display_name' => $params['display_name'] ?? $this->getDisplayName($params['name']),
                 'is_view_mode' => true
             ];
             $translateInputs = $this->getTranslateInputsForField('ngsTextarea', $paramsForTranslations);
@@ -80,11 +80,11 @@ class NgsViewTextareaFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $syncSage .= $params['h2_sync'] ? '<i class="icon-master-icon master-field-icon"><div class="tooltip">Catalog master field</div></i>' : '';
         $originalLanguage = $params['isTranslatable']? ' language-id="original" ' : ' ';
 
-        return '<div class="form-item view-mode' .$params['class_to_form_item'] .'">
+        return '<div class="form-item view-mode' .$this->escapeMarkupValue($params['class_to_form_item']) .'">
                     
-                    <div class="input-field' . $params['class_to_input_field'] . '">
-                        <label>' .$params['displayName']. '</label>' . $syncSage . '
-                        <span' . $originalLanguage . ' class="view-textarea f_form-item-view-mode">' .$params['innerText']. '</span>'.
+                    <div class="input-field' . $this->escapeMarkupValue($params['class_to_input_field']) . '">
+                        <label>' .$this->escapeMarkupValue($params['displayName']). '</label>' . $syncSage . '
+                        <span' . $originalLanguage . ' class="view-textarea f_form-item-view-mode">' .$this->escapeMarkupValue($params['innerText']). '</span>'.
                         $params['translations']
                     .'</div>
                     <div class="icons-box">

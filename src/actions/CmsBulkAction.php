@@ -96,7 +96,13 @@ abstract class CmsBulkAction extends AbsctractCmsAction
         $paramsBin->setSortBy($this->args()->sorting);
         $paramsBin->setOrderBy($this->args()->ordering);
 
-        $this->args()->filter = $this->args()->filter ? json_decode($this->args()->filter, true) : [];
+        $requestFilter = $this->args()->filter;
+        $this->args()->filter = is_string($requestFilter) && $requestFilter !== ''
+            ? json_decode($requestFilter, true, 512, JSON_THROW_ON_ERROR)
+            : ($requestFilter ?? []);
+        if (!is_array($this->args()->filter)) {
+            throw new \InvalidArgumentException('Invalid bulk filter');
+        }
 
         $searchData = null;
         $searchableFields = $this->getManager()->getSearchableFields();
@@ -116,9 +122,10 @@ abstract class CmsBulkAction extends AbsctractCmsAction
             $filter[$key] = $value;
         }
 
-        if (!isset($filter['and'])) {
-            $filter['and'] = [];
+        if (array_is_list($filter)) {
+            $filter = ['and' => $filter];
         }
+        $filter['and'] ??= [];
 
         if (($this->args()->totalSelection === true || $this->args()->totalSelection === 'true') && $this->args()->unCheckedElements) {
             $filter['and'][] = ['fieldName' => 'id', 'conditionType' => 'not_in', 'searchValue' => explode(',', $this->args()->unCheckedElements)];

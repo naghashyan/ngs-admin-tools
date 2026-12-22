@@ -79,7 +79,7 @@ class CurlUtil
 
         $result = curl_exec($ch);
         $curlErrno = curl_errno($ch);
-        curl_close($ch);
+        unset($ch);
 
         $resultDecoded = json_decode($result, true);
 

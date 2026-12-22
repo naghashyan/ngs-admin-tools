@@ -2,19 +2,19 @@
 <div class="edit-box form form-box">
     <form id="addUpdateForm" onsubmit="return false;" class="edit-form">
         {foreach from=$ns.itemIds item=id}
-            <input type="hidden" name="item_ids[]" value="{$id}">
+            <input type="hidden" name="item_ids[]" value="{$id|escape}">
         {/foreach}
         <ul class="form-content">
             {foreach from=$ns.fieldsToUpdate item=field key=field_key}
                 <li class="form-group">
                     <div class="input-field">
-                        <select id="{$field_key}" name="{$field_key}">
+                        <select id="{$field_key|escape}" name="{$field_key|escape}">
                             <option value="">Please select</option>
                             {foreach from=$field["values"] item=value}
-                                <option value="{$value["id"]}">{$value["value"]}</option>
+                                <option value="{$value["id"]|escape}">{$value["value"]|escape}</option>
                             {/foreach}
                         </select>
-{*                        <label for="{$field_key}">{$field["label"]}</label>*}
+{*                        <label for="{$field_key|escape}">{$field["label"]|escape}</label>*}
                     </div>
                 </li>
             {/foreach}

@@ -17,6 +17,7 @@ namespace ngs\AdminTools\dal\mappers;
 
 use ngs\AdminTools\dal\dto\UserDto;
 use ngs\dal\mappers\AbstractMysqlMapper;
+use ngs\AdminTools\util\Sql;
 
 class UserMapper extends AbstractMysqlMapper
 {
@@ -146,9 +147,10 @@ class UserMapper extends AbstractMysqlMapper
             return [];
         }
 
-        $inCondition = '(' . implode(',', $groupIds) . ')';
+        $params = [];
+        $inCondition = '(' . Sql::bindList($groupIds, $params) . ')';
         $sqlQuery = sprintf($this->GET_USERS_BY_GROUPS, $this->getTableName(), $inCondition);
-        return $this->fetchRows($sqlQuery, []);
+        return $this->fetchRows($sqlQuery, $params);
     }
 
 

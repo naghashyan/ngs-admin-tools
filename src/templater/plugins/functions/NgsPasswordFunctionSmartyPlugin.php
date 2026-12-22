@@ -35,7 +35,7 @@ class NgsPasswordFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $innerText = "";
         $classToFormItem = isset($params['class_form_item']) ? " " .$params['class_form_item'] : " ";
         $classToInputField = isset($params['class_input_field']) ? " " .$params['class_input_field'] : " ";
-        $containerId = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $containerId = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
 
 
         $dto = $this->getDtoFromVariables();
@@ -71,14 +71,14 @@ class NgsPasswordFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      */
     protected function getFunctionTemplate(array $params): string
     {
-        return '<div '.$params['container_id'].' class="form-item' .$params['class_to_form_item'] .'">
-                    <div class="input-field'. $params['class_to_input_field'] .'">
+        return '<div '.$params['container_id'].' class="form-item' .$this->escapeMarkupValue($params['class_to_form_item']) .'">
+                    <div class="input-field'. $this->escapeMarkupValue($params['class_to_input_field']) .'">
                         
-                        <label for="' . $params['element_id'] . '">'. $params['displayName'] . '</label>
-                            <input id="' . $params['element_id'] . '"
-                               name="' . $params['name'] . '" type="password"
-                               placeholder="' . $params['displayName'] . '"
-                               value="' . $params['innerText'] . '"' . '>
+                        <label for="' . $this->escapeMarkupValue($params['element_id']) . '">'. $this->escapeMarkupValue($params['displayName']) . '</label>
+                            <input id="' . $this->escapeMarkupValue($params['element_id']) . '"
+                               name="' . $this->escapeMarkupValue($params['name']) . '" type="password"
+                               placeholder="' . $this->escapeMarkupValue($params['displayName']) . '"
+                               value="' . $this->escapeMarkupValue($params['innerText']) . '"' . '>
                     </div>
                     <div class="icons-box">
                         ' .$params['helpText']. '

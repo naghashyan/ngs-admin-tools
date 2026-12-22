@@ -27,13 +27,13 @@ class SaveAction extends AbsctractCmsAction {
       $itemType = $this->args()->item_type;
       $userId = NGS()->getSessionManager()->getUser()->getId();
 
-      if(!$name) {
+      if (!is_string($name) || $name === '') {
           $this->addParam('error', 1);
           $this->addParam('message', 'name can not be empty');
           return;
       }
 
-      if(!$itemType) {
+      if (!is_string($itemType) || $itemType === '') {
           $this->addParam('error', 1);
           $this->addParam('message', 'item type can not be empty');
           return;
@@ -42,7 +42,7 @@ class SaveAction extends AbsctractCmsAction {
       $exportTemplatesManager = ExportTemplatesManager::getInstance();
       $existingFilter = $exportTemplatesManager->getUserSavedTemplateByItemTypeAndName($userId, $itemType, $name);
 
-      if($existingFilter && (string)$existingFilter->getId()!==$this->args()->itemId) {
+      if($existingFilter && (string) $existingFilter->getId() !== (string) $this->args()->itemId) {
           $this->addParam('error', 1);
           $this->addParam('message', 'Template with name ' . $name . ' already exists');
           return;
@@ -50,7 +50,12 @@ class SaveAction extends AbsctractCmsAction {
 
       $id = $exportTemplatesManager->saveUserTemplate($userId, $itemType, $name, $fields, $this->args()->itemId);
 
-      $createdTemplate = $exportTemplatesManager->getSavedTemplateById($id);
+      $createdTemplate = $id ? $exportTemplatesManager->getSavedTemplateById($id) : null;
+      if ($createdTemplate === null || (int) $createdTemplate->getUserId() !== (int) $userId) {
+          $this->addParam('error', 1);
+          $this->addParam('message', 'Unable to save export template');
+          return;
+      }
       $formattedTemplate = $exportTemplatesManager->formatSavedTemplates([$createdTemplate]);
 
       $this->addParam('error', 0);

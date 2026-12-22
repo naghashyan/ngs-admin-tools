@@ -30,6 +30,10 @@ class NgsPaginationFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      */
     public function index($params, $template): ?string
     {
+        foreach (['page', 'limit', 'pageCount', 'itemsCount', 'start', 'end'] as $field) {
+            $params[$field] = (int) ($params[$field] ?? 0);
+        }
+        $params['itemsPerPageOptions'] = array_map('intval', $params['itemsPerPageOptions'] ?? []);
         return $this->getFunctionTemplate($params);
     }
 
@@ -93,7 +97,7 @@ class NgsPaginationFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                         <div class="page-ctrl">
                             <span>Page</span>
                             <div class="input-field col s6">
-                                <input class="f_go_to_page no-right-padding" type="number" value="' . $page . '">
+                                <input class="f_go_to_page no-right-padding" type="number" aria-label="Page" value="' . $page . '">
                             </div>
                             <span> of ' . $pageCount . ' | View </span>
                 
@@ -112,7 +116,7 @@ class NgsPaginationFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      */
     private function getPerPageOptionsContent($limit, $itemsPerPageOptions) {
         $choicesSearchable = count($itemsPerPageOptions) > 5 ? 'true' : 'false';
-        $perPageOptionsContent = '<select data-ngs-searchable="' . $choicesSearchable . '" class="f_count_per_page ngs-choice">';
+        $perPageOptionsContent = '<select data-ngs-searchable="' . $choicesSearchable . '" class="f_count_per_page ngs-choice" aria-label="Items per page">';
         foreach($itemsPerPageOptions as $pageOption) {
             $selected = '';
             if($pageOption == $limit) {
@@ -148,12 +152,12 @@ class NgsPaginationFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
                                 </li>
                                 <li class="waves-effect">
                                     <a href="javascript:void(0);" class="f_page ' . $previousDisabled . '"
-                                       data-im-page="' . ($page - 1) . '"><i class="icon-svg17l"></i></a>
+                                       data-im-page="' . ($page - 1) . '" aria-label="Previous page"><i class="icon-svg17l"></i></a>
                                 </li>
                                 ' . $buttons . '
                                 <li class="waves-effect">
                                     <a href="javascript:void(0);" class="f_page ' . $nextDisabled . '"
-                                       data-im-page="' . ($page + 1) . '"><i class="icon-svg17"></i></a>
+                                       data-im-page="' . ($page + 1) . '" aria-label="Next page"><i class="icon-svg17"></i></a>
                                 </li>
                                 <li class="waves-effect">
                                     <a href="javascript:void(0);" class="f_page ' . $lastDisabledClass . '"

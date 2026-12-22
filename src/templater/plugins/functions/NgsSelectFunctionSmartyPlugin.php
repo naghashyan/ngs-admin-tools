@@ -42,7 +42,7 @@ class NgsSelectFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
         $helpText = $this->getHelpText($params, $customText);
         $classToFormItem = isset($params['class_form_item']) ? " " .$params['class_form_item'] : " ";
         $classToInputField = isset($params['class_input_field']) ? " " .$params['class_input_field'] : " ";
-        $containerId = isset($params['id']) ? 'id="' . $params['id'] .'" ' : " ";
+        $containerId = isset($params['id']) ? 'id="' . $this->escapeMarkupValue($params['id']) .'" ' : " ";
         $multiple = (isset($params['multiple']) && $params['multiple'] != false) ? " multiple" : " ";
 
         if(isset($params['removable'])) {
@@ -98,8 +98,8 @@ class NgsSelectFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
     protected function getFunctionTemplate(array $params): string
     {
 
-        return '<div '.$params['container_id'].' class="form-item' .$params['class_to_form_item'] . $params['viewModeClass'] . '">
-                    <div class="input-field' .$params['class_to_input_field']. 'f_select_' . $params['name'] . '">'.
+        return '<div '.$params['container_id'].' class="form-item' .$this->escapeMarkupValue($params['class_to_form_item']) . $params['viewModeClass'] . '">
+                    <div class="input-field' .$this->escapeMarkupValue($params['class_to_input_field']). 'f_select_' . $this->escapeMarkupValue($params['name']) . '">'.
             $params['innerHTML']
             .'</div>
                 </div>';
@@ -110,46 +110,19 @@ class NgsSelectFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
      * @return string
      */
     private function getOptionTags(array $params):string {
-        $possibleValues = $this->getPossibleValues($params);
-        $options = "";
+        $options = '';
         $dto = $this->getDtoFromVariables();
+        $values = $params['values'] ?? null;
+        $fieldGetter = 'get' . $this->underlinesToCamelCase($params['name']);
+        $hasItem = $dto->getId() > 0 || ($values === null && $dto->getTempId() > 0);
 
-        if(!isset($params['values'])){
-            $fieldGetter = "get" . $this->underlinesToCamelCase($params['name']);
-            foreach ($possibleValues as $option){
-                $innerValue = $option['value'];
-                $id = $option['id'];
-                $selected = "";
-                $defaultValue = isset($option['is_default']);
-                if($dto->getId() > 0 || $dto->getTempId() > 0) {
-                    $selected = $dto && ($id == $dto->$fieldGetter()) ? "selected" : "";
-                }else {
-                    if($defaultValue) {
-                        $selected = "selected";
-                    }
-                }
+        foreach ($this->getPossibleValues($params) as $option) {
+            $id = $option['id'];
+            $selected = !$hasItem ? isset($option['is_default'])
+                : ($values === null ? $id == $dto->$fieldGetter() : in_array($id, $values));
 
-                $options .= "<option $selected  value=$id >" .$innerValue. "</option>";
-            }
-
-        }else{
-            foreach ($possibleValues as $option){
-                $innerValue = $option['value'];
-                $id = $option['id'];
-                $default = isset($option['is_default']);
-                $selected = "";
-                if($dto->getId() > 0) {
-                    if(in_array($id, $params['values']) && $this->getDtoFromVariables()){
-                        $selected = "selected";
-                    }
-                }else {
-                    if($default) {
-                        $selected = "selected";
-                    }
-                }
-
-                $options .= "<option $selected  value=$id >" .$innerValue. "</option>";
-            }
+            $options .= '<option' . ($selected ? ' selected' : '') . ' value="' . $this->escapeMarkupValue($id)
+                . '">' . $this->escapeMarkupValue($option['value']) . '</option>';
         }
         return $options;
 
@@ -213,14 +186,14 @@ class NgsSelectFunctionSmartyPlugin extends AbstractFunctionSmartyPlugin
             $choiceClass = !$params['not_choice'] ? 'ngs-choice' : '';
 
             return '<div class="icons-box">' . $params['helpText']. '</div>
-                        <label for="' . $params['element_id'] . '">'. $params['displayName'] . '</label>' . $syncSage . '   
-                            <select ' . $params['multiple'].' searchable="Search" class="' . $choiceClass . '" data-ngs-remove="' . $removable . '" data-ngs-searchable="' . $searchable . '" id="' . $params['element_id'] . '"
-                               name="' . $params['name'] . '">' .
+                        <label for="' . $this->escapeMarkupValue($params['element_id']) . '">'. $this->escapeMarkupValue($params['displayName']) . '</label>' . $syncSage . '
+                            <select ' . $params['multiple'].' searchable="Search" class="' . $choiceClass . '" data-ngs-remove="' . $removable . '" data-ngs-searchable="' . $searchable . '" id="' . $this->escapeMarkupValue($params['element_id']) . '"
+                               name="' . $this->escapeMarkupValue($params['name']) . '">' .
                                  $placeholder . $params['options'] .'
                             </select>';
         }else{
-            return '<div class="icons-box">' . $params['helpText'] . '</div><label>' .$params['displayName']. '</label>' . $syncSage . '
-                    <span class="view-text f_form-item-view-mode">' .$params['innerText']. '</span>';
+            return '<div class="icons-box">' . $params['helpText'] . '</div><label>' .$this->escapeMarkupValue($params['displayName']). '</label>' . $syncSage . '
+                    <span class="view-text f_form-item-view-mode">' .$this->escapeMarkupValue($params['innerText']). '</span>';
         }
     }
 

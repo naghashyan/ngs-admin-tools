@@ -390,7 +390,7 @@ abstract class AbstractCmsListLoad extends AbstractCmsLoad
     /**
      * get rule to filter items
      */
-    private function getFilterRule(NgsCmsParamsBin $paramsBin = null)
+    private function getFilterRule(?NgsCmsParamsBin $paramsBin = null)
     {
         $tableName = $this->getManager()->getMapper()->getTableName();
         $ngsRuleManager = NgsRuleManager::getInstance();

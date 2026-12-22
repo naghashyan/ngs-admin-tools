@@ -4,7 +4,7 @@
             <input type="hidden" name="tempId" value="">
 
             <div class="g_fixed-box modal-title-box border">
-                <div class="t4">Item Rules Management ({$ns.ruleDisplayName} rules)</div>
+                <div class="t4">Item Rules Management ({$ns.ruleDisplayName|escape} rules)</div>
             </div>
             <div class="g_scrolable-fixed-box modal-content-box">
                 <div class="g_scrolable-fixed-inner-box g-content row">
@@ -16,11 +16,11 @@
                                     <h3 class="t5">Actual rules</h3>
                                     <ul class="actual-rules f_actual-rules">
                                         {if count($ns.existingRules)}
-                                            {foreach from=$ns.existingRules item=$ruleItem}
+                                            {foreach from=$ns.existingRules item=ruleItem}
                                                 <li class="actual-rule-item f_actual-rule-item {if $ns.appliedRulesIds and in_array($ruleItem->getId(), $ns.appliedRulesIds)}active{/if}">
-                                                    <span class="rule-name f-rule-name">{$ruleItem->getRuleName()} - {$ruleItem->getName()}</span>
+                                                    <span class="rule-name f-rule-name">{$ruleItem->getRuleName()|escape} - {$ruleItem->getName()|escape}</span>
                                                     {if not $ns.isViewMode}
-                                                        <span class="delete-rule f_delete-rule" data-id="{$ruleItem->getId()}">
+                                                        <span class="delete-rule f_delete-rule" data-id="{$ruleItem->getId()|escape}">
                                                             <i class="icon-delete-trash"></i>
                                                         </span>
                                                     {/if}
@@ -40,7 +40,7 @@
                                                     <input id="newRuleName" value="">
                                                 </div>
                                             </div>
-                                            <div class="rule-filter ngs-filter" id="{$ns.ruleName}_filter">
+                                            <div class="rule-filter ngs-filter" id="{$ns.ruleName|escape}_filter">
                                                 <div class="active-filters f_active-filters">
                                                     <div class="input-field">
                                                         <div class="page-box">
@@ -64,11 +64,11 @@
 
                                             <div class="form-item">
                                                 <div class="input-field f_variable-selection">
-                                                    <label for="customer_requests_submit_orders_type_input">FieldName</label>
+                                                    <label for="fieldName">Field name</label>
                                                     <select data-ngs-searchable="false" data-ngs-remove="false" searchable="Search" class="ngs-choice" id="fieldName">
-                                                        {foreach from=$ns.actionFields item=$actionField}
-                                                            <option value="{$actionField['id']}" data-type="{$actionField['type']}">
-                                                                {$actionField['value']}
+                                                        {foreach from=$ns.actionFields item=actionField}
+                                                            <option value="{$actionField['id']|escape}" data-type="{$actionField['type']|escape}">
+                                                                {$actionField['value']|escape}
                                                             </option>
                                                         {/foreach}
                                                     </select>
@@ -108,9 +108,8 @@
             </div>
         </div>
         <div class="description-for-action">
-            <span class="description-title">Here You can assing to selected variable the MAth formula it can contain (+,-,*,/,numbers and described variables)</span>
+            <span class="description-title">Use numbers, the variables below, and the operators +, -, *, or / in the formula.</span>
             <div class="details possible-variables-to-use f_possible-variables-to-use">
-                {literal}${possible_variables}{/literal}
             </div>
         </div>
     </div>

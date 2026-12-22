@@ -36,8 +36,9 @@ class NgsTabbedFormBlockSmartyPlugin extends AbstractTabbedFormBlockSmartyPlugin
     {
         if (!$repeat) {
             $variables = $this->getPluginVariables();
-            $tabs = $variables['tabs'];
+            $tabs = $variables['tabs'] ?? [];
             if (!$tabs) {
+                $this->deletePluginVariables();
                 return "";
             }
 
@@ -53,9 +54,9 @@ class NgsTabbedFormBlockSmartyPlugin extends AbstractTabbedFormBlockSmartyPlugin
             $dto = $this->getDtoFromVariables();
 
             if ($dto && $dto->getId()) {
-                $templateParams['dtoId'] = '<input type="hidden" name="id" value="' . $dto->getId() . '" id="currentItemId">';
+                $templateParams['dtoId'] = '<input type="hidden" name="id" value="' . $this->escapeMarkupValue($dto->getId()) . '" id="currentItemId">';
                 if(method_exists($dto, 'getUpdated') && $dto->getUpdated()) {
-                    $templateParams['dtoUpdated'] = '<input type="hidden" name="updated_at" value="' . $dto->getUpdated() . '">';
+                    $templateParams['dtoUpdated'] = '<input type="hidden" name="updated_at" value="' . $this->escapeMarkupValue($dto->getUpdated()) . '">';
                 }
             }
 

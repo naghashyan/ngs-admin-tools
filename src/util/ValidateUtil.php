@@ -59,7 +59,7 @@ class ValidateUtil
      * @param array|null $requestData
      * @return array
      */
-    public static function prepareValidators(array $fieldsWithValidators, $requestObject, array $requestData = null) {
+    public static function prepareValidators(array $fieldsWithValidators, $requestObject, ?array $requestData = null) {
         $result = [];
         $itemId = null;
         foreach($fieldsWithValidators as $field => $validators) {

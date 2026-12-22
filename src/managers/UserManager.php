@@ -389,19 +389,8 @@ class UserManager extends \ngs\AbstractManager
         if (!$apiUserDto) {
             throw new NgsErrorException("wrong api key");
         }
-        if ($uuid && $model) {
-            $hashCode = md5($uuid . $model);
-            if ($userSessionDto = UserSessionsMapper::getInstance()->getUserSessionByHash($hashCode)) {
-                $this->updateActivity($userSessionDto->getId());
-                return $userSessionDto->getAccessToken();
-            }
-        }
-
-        if ($uuid && $model) {
-            $hashCode = md5($uuid . $model);
-        } else {
-            $hashCode = NGS()->getNgsUtils()->getUniqueId();
-        }
+        // Device metadata identifies a device, but does not authenticate its session.
+        $hashCode = bin2hex(random_bytes(16));
         $platform = $apiUserDto->getMode();
 
 
@@ -417,7 +406,6 @@ class UserManager extends \ngs\AbstractManager
            $userSessionDto->setCountry($record["country_name"]);
            // $userSessionDto->setCity($record["city"]);
          }*/
-        $apiUserDto = ApiKeysMapper::getInstance()->getApiUserByKey($apiKey);
         $userSessionDto->setApiKeyId($apiUserDto->getId());
         $userSessionDto->setOs($platform);
         $userSessionDto->setModel($model);
@@ -518,12 +506,9 @@ class UserManager extends \ngs\AbstractManager
      */
     public function validateSessionUser($id, $token)
     {
-        if ($sessionUserDto = UserSessionsMapper::getInstance()->getSessionUserByIdAndTokenVersion($id)) {
-            if ($sessionUserDto->getAccessToken() == $token) {
-                return true;
-            }
-        }
-        return false;
+        $session = $this->getSessionUser($id);
+        $storedToken = $session ? $session->getAccessToken() : null;
+        return is_string($storedToken) && is_string($token) && hash_equals($storedToken, $token);
     }
 
     /**
@@ -647,20 +632,15 @@ class UserManager extends \ngs\AbstractManager
 
     public function createToken($params)
     {
-        $key = 'ngs-admin-tools-key-ngs-admin-tools-key--ngs-admin-tools-key-key-key';
-        if (NGS()->get('jwt-token-key')) {
-            $key = NGS()->get('jwt-token-key');
-        }
-        $key = Key\InMemory::plainText($key);
-        $config = Configuration::forSymmetricSigner(new Sha256(), $key);
+        $config = self::getTokenConfiguration();
 
         $now = new \DateTimeImmutable();
         $token = $config->builder()->issuedBy('https://naghashyan.com')
             ->permittedFor('https://naghashyan.com')
-            ->identifiedBy($params['sid'])
+            ->identifiedBy((string) $params['sid'])
             ->issuedAt($now)
-            ->canOnlyBeUsedAfter($now->modify('+1 minute'))
-            ->expiresAt($now->modify('+3600 hour'))
+            ->canOnlyBeUsedAfter($now)
+            ->expiresAt($now->modify(sprintf('+%d minutes', $params['expireDate'] ?? 60)))
             ->withClaim('uid', $params['userId'])
             ->withClaim('sid', $params['sid'])
             ->withClaim('level', $params['userLevel'])
@@ -671,6 +651,16 @@ class UserManager extends \ngs\AbstractManager
             ->withClaim('uuid', $params['uuid'])
             ->getToken($config->signer(), $config->signingKey());
         return $token->toString();
+    }
+
+    /** Use the same application key for issuing and verifying session tokens. */
+    public static function getTokenConfiguration(): Configuration
+    {
+        $key = NGS()->get('jwt-token-key');
+        if (!is_string($key) || strlen($key) < 32) {
+            throw new \LogicException('Configure jwt-token-key with at least 32 bytes of random secret material');
+        }
+        return Configuration::forSymmetricSigner(new Sha256(), Key\InMemory::plainText($key));
     }
 
     public function deleteNotActiveSessions()
@@ -693,7 +683,7 @@ class UserManager extends \ngs\AbstractManager
 
     public function setUserPasswordVerificationHash($userId)
     {
-        $hash = md5(time());
+        $hash = bin2hex(random_bytes(16));
         UserMapper::getInstance()->setUserPasswordVerificationHash($userId, $hash);
         return $hash;
     }

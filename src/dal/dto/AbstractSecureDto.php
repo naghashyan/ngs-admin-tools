@@ -55,7 +55,7 @@ abstract class AbstractSecureDto extends AbstractDto {
      * @return bool
      * @throws \ngs\exceptions\DebugException
      */
-    public function hasReadAccess($fieldName, AbstractNgsUser $user = null) : bool {
+    public function hasReadAccess($fieldName, ?AbstractNgsUser $user = null) : bool {
         $access = $this->getAccess($fieldName);
         if(!$access) {
             return true;
@@ -76,7 +76,7 @@ abstract class AbstractSecureDto extends AbstractDto {
      * @return bool
      * @throws \ngs\exceptions\DebugException
      */
-    public function hasWriteAccess($fieldName, AbstractNgsUser $user = null) : bool {
+    public function hasWriteAccess($fieldName, ?AbstractNgsUser $user = null) : bool {
         $access = $this->getAccess($fieldName);
         if(!$access) {
             return true;
