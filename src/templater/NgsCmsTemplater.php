@@ -13,6 +13,8 @@
 namespace ngs\AdminTools\templater;
 
 class NgsCmsTemplater extends \ngs\templater\NgsTemplater {
+    private ?NgsSmartyTemplater $smarty = null;
+
     public function __construct() {
         parent::__construct();
     }
@@ -36,6 +38,6 @@ class NgsCmsTemplater extends \ngs\templater\NgsTemplater {
 
 
     public function getSmartyTemplater(): NgsSmartyTemplater {
-        return new NgsSmartyTemplater();
+        return $this->smarty ??= new NgsSmartyTemplater();
     }
 }

@@ -127,7 +127,6 @@ $large: (
 $small: (
         "font-family": map-get($default, "font-family"),
         "font-style": map-get($default, "font-style"),
-        "font-weight": map-get($default, "font-weight"),
         "font-size": 18px,
         "line-height": 27px,
         "font-weight": 500

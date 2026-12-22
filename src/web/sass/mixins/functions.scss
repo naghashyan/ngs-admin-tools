@@ -266,15 +266,17 @@
 		}
 
 		@each $btnClass, $btnProperties in glob-map-deep-get($bgtype, "buttons") {
-			.#{$btnClass} {
-				@each $prop, $value in glob-map-deep-get($bgtype, "buttons", "#{$btnClass}", "default") {
-					#{$prop}: $value;
-				}
+			@if $btnClass != "" {
+				.#{$btnClass} {
+					@each $prop, $value in glob-map-deep-get($bgtype, "buttons", "#{$btnClass}", "default") {
+						#{$prop}: $value;
+					}
 
-				@include media-breakpoint-up(md) {
-					&:hover {
-						@each $prop, $value in glob-map-deep-get($bgtype, "buttons", "#{$btnClass}", "hover") {
-							#{$prop}: $value;
+					@include media-breakpoint-up(md) {
+						&:hover {
+							@each $prop, $value in glob-map-deep-get($bgtype, "buttons", "#{$btnClass}", "hover") {
+								#{$prop}: $value;
+							}
 						}
 					}
 				}

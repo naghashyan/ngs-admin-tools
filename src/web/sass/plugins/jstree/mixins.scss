@@ -69,20 +69,20 @@
 
 	.jstree-checkbox {
 		background-position:-($image-height * 5 + $correction) -$correction;
-		&:hover { background-position:-($image-height * 5 + $correction) -($image-height * 1 + $correction); }
+		&:hover { background-position:-($image-height * 5 + $correction) (-($image-height * 1 + $correction)); }
 	}
 
 	&.jstree-checkbox-selection .jstree-clicked, .jstree-checked {
 		> .jstree-checkbox {
 			background-position:-($image-height * 7 + $correction) -$correction;
-			&:hover { background-position:-($image-height * 7 + $correction) -($image-height * 1 + $correction); }
+			&:hover { background-position:-($image-height * 7 + $correction) (-($image-height * 1 + $correction)); }
 		}
 	}
 	.jstree-anchor {
 		> .jstree-undetermined {
 			background-position:-($image-height * 6 + $correction) -$correction;
 			&:hover {
-				background-position:-($image-height * 6 + $correction) -($image-height * 1 + $correction);
+				background-position:-($image-height * 6 + $correction) (-($image-height * 1 + $correction));
 			}
 		}
 	}
@@ -93,14 +93,14 @@
 	&.jstree-rtl {
 		.jstree-node { background-image:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAACAQMAAAB49I5GAAAABlBMVEUAAAAdHRvEkCwcAAAAAXRSTlMAQObYZgAAAAxJREFUCNdjAAMOBgAAGAAJMwQHdQAAAABJRU5ErkJggg=="); background-position: 100% 1px; background-repeat:repeat-y; }
 		.jstree-last { background:transparent; }
-		.jstree-open > .jstree-ocl { background-position:-($image-height * 4 + $correction) -($image-height * 1 + $correction); }
-		.jstree-closed > .jstree-ocl { background-position:-($image-height * 3 + $correction) -($image-height * 1 + $correction); }
-		.jstree-leaf > .jstree-ocl { background-position:-($image-height * 2 + $correction) -($image-height * 1 + $correction); }
+		.jstree-open > .jstree-ocl { background-position:-($image-height * 4 + $correction) (-($image-height * 1 + $correction)); }
+		.jstree-closed > .jstree-ocl { background-position:-($image-height * 3 + $correction) (-($image-height * 1 + $correction)); }
+		.jstree-leaf > .jstree-ocl { background-position:-($image-height * 2 + $correction) (-($image-height * 1 + $correction)); }
 		> .jstree-no-dots {
 			.jstree-node,
 			.jstree-leaf > .jstree-ocl { background:transparent; }
-			.jstree-open > .jstree-ocl { background-position:-($image-height * 1 + $correction) -($image-height * 1 + $correction); }
-			.jstree-closed > .jstree-ocl { background-position:-$correction -($image-height * 1 + $correction); }
+			.jstree-open > .jstree-ocl { background-position:-($image-height * 1 + $correction) (-($image-height * 1 + $correction)); }
+			.jstree-closed > .jstree-ocl { background-position:-$correction (-($image-height * 1 + $correction)); }
 		}
 	}
 	.jstree-themeicon-custom { background-color:transparent; background-image:none; background-position:0 0; }
@@ -113,13 +113,13 @@
 	> .jstree-container-ul > .jstree-node { margin-left:0; margin-right:0; position: relative;}
 
 	// drag'n'drop
-	#jstree-dnd& {
+	@at-root #jstree-dnd#{&} {
 		line-height:$base-height; padding:0 4px;
 		.jstree-ok,
 		.jstree-er { background-image:url("${image-path}32px.png"); background-repeat:no-repeat; background-color:transparent; }
 		i { background:transparent; width:$base-height; height:$base-height; line-height:$base-height; }
-		.jstree-ok { background-position: -($correction) -($image-height * 2 + $correction); }
-		.jstree-er { background-position: -($image-height * 1 + $correction) -($image-height * 2 + $correction); }
+		.jstree-ok { background-position: -($correction) (-($image-height * 2 + $correction)); }
+		.jstree-er { background-position: -($image-height * 1 + $correction) (-($image-height * 2 + $correction)); }
 	}
 
 	// ellipsis
